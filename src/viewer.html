@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Yama karşılaştırması · BLG625</title>
+<style>
+*{box-sizing:border-box}
+:root{color:#192d40;background:#f4f6f8;font:15px/1.5 "Segoe UI",sans-serif;--edge:#dbe2e7;--teal:#086859}
+body{margin:0}
+header,nav,.controls,.brand,.tools,.key,.tabs,.item{display:flex;align-items:center;gap:12px}
+header{background:#132939;color:white;padding:14px 3%;justify-content:space-between;flex-wrap:wrap}
+.brand{font-weight:600;font-size:17px}.brand svg{width:26px}.brand small{font-size:12px;color:#acd7cb;letter-spacing:1.4px;border-left:1px solid #48616e;padding-left:14px}
+button,select{font:inherit;font-size:14px;cursor:pointer;border:1px solid #cdd8df;border-radius:7px;background:white;padding:7px 12px;color:#27415a}
+button:hover,select:hover{border-color:#518e87}button:disabled{cursor:default;opacity:.4}
+header select{max-width:55vw;min-width:220px}nav{color:#b6c9d5;font-size:14px}
+main{padding:22px 3% 28px;max-width:2000px;margin:auto}
+h1{font-size:clamp(21px,2vw,31px);line-height:1.3;margin:2px 0 4px;font-weight:650;overflow-wrap:anywhere}
+.path{font:13px/1.6 Consolas,monospace;overflow-wrap:anywhere;color:#52687b}
+details{margin:18px 0;border:1px solid var(--edge);border-radius:10px;background:white}
+summary{padding:12px 16px;cursor:pointer;font-weight:600;font-size:14px}
+#issue{margin:0 18px 16px;max-height:230px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:14px}
+.controls,.item{justify-content:space-between;flex-wrap:wrap;margin:16px 0 12px}
+.item{margin-top:0}
+dialog{width:min(500px,94vw);border:1px solid var(--edge);border-radius:14px;color:inherit;padding:24px}
+dialog::backdrop{background:#13293966}
+h2{margin:0;font-size:20px}
+dialog p{color:#52687b;font-size:14px}
+dialog label{display:grid;gap:4px;font-weight:600;margin:12px 0}
+textarea{resize:vertical;min-height:84px;font:14px/1.5 "Segoe UI",sans-serif;border:1px solid #cdd8df;border-radius:7px;padding:9px}
+.primary{background:var(--teal);color:white;border-color:var(--teal)}
+.tools,.key{gap:9px;flex-wrap:wrap}.key{color:#52687b;font-size:13px;gap:18px}
+.key span:before{content:"";display:inline-block;width:11px;height:11px;margin-right:6px;border-radius:3px;background:#ffdbd5;border:1px solid #ebbbb0;vertical-align:-1px}
+.key .new:before{background:#c8f3e6;border-color:#97d6c3}
+.tabs{gap:0;border:1px solid #cbd8dd;background:white;border-radius:8px;padding:3px}
+.tabs button{border:0;font-weight:600;padding:6px 12px}
+button[aria-pressed=true]{background:var(--teal);color:white}
+#jump{max-width:280px}
+#frame{border:1px solid #cfdae0;overflow:auto;max-height:calc(100vh - 316px);min-height:330px;border-radius:10px;background:#fff;scroll-padding-top:45px}
+table{border-spacing:0;table-layout:fixed;width:100%;min-width:980px}
+th{position:sticky;top:0;z-index:1;background:#e8edf1;text-align:left;padding:10px 15px;font-size:14px;border-bottom:1px solid #c6d3d9}
+th b{display:inline-block;color:var(--teal);padding-right:8px}
+td,th{border-right:1px solid var(--edge)}
+td:last-child,th:last-child{border-right:0}
+td{vertical-align:top;padding:0;font:13px/20px Consolas,"Courier New",monospace}
+.code{display:grid;grid-template-columns:42px 1fr;gap:9px;padding-right:6px}
+i{font-style:normal;text-align:right;color:#758899;user-select:none;font-size:12px}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;font:inherit}
+.old{background:#ffe9e5}.add{background:#def8ef}.blank{background:#f4f6f8}
+.gap td{background:#edf2f6;color:#5f7385;text-align:center;padding:4px;font:12px/20px "Segoe UI",sans-serif}
+.k,.kd,.kn,.kc,.ow{color:#7935ab;font-weight:bold}.nf,.nc,.nb{color:#105fa1}.s,.s1,.s2,.sd,.sa,.si{color:#95610a}.c1,.cm{color:#617588;font-style:italic}
+footer{color:#53687b;font-size:13px;margin-top:12px}
+@media(max-width:890px){.key{display:none}#frame{max-height:65vh}main{padding-top:12px}header{gap:10px}header select{min-width:0}.controls{margin-top:10px}}
+</style>
+<header>
+  <div class="brand"><svg viewBox="0 0 26 26" fill="none" stroke="#85dcc1" stroke-width="2"><path d="M13 21V10H5V6M13 10H21V6"/><circle cx="5" cy="4" r="2.5"/><circle cx="21" cy="4" r="2.5"/><circle cx="13" cy="22" r="2.5"/></svg>Yama karşılaştırması <small>BLG625</small></div>
+  <nav><label for="cases">Kör pilot</label><select id="cases"></select></nav>
+</header>
+<main>
+<div class="item">
+  <div><h1 id="heading"></h1><div id="meta" class="path"></div></div>
+  <div class="tools"><button id="export" disabled>Notları indir</button><button class="primary" id="rate">Değerlendir</button></div>
+</div>
+<dialog id="form" aria-labelledby="ratingTitle">
+<h2 id="ratingTitle">Pilot değerlendirmesi</h2>
+<p>Her iki ölçüt için de daha iyi bulduğunuz sürümü işaretleyin. Genel tercih için iki ölçütü birlikte düşünün.</p>
+<label>Anlaşılabilirlik<select id="clarity"></select></label>
+<label>Değiştirilebilirlik<select id="change"></select></label>
+<label>Genel tercih<select id="choice"><option value="">Seçin</option><option>A</option><option>Denk</option><option>B</option></select></label>
+<label>Gerekçe ve satır numarası<textarea id="reason" placeholder="Kararınızı etkileyen satırı ve nedenini yazın."></textarea></label>
+<p>Notlar yalnızca bu sekmede tutulur. Sayfayı kapatmadan veya yenilemeden önce indirin.</p>
+<div class="tools"><button id="close" class="primary">Koda dön</button></div>
+</dialog>
+<details id="task"><summary>Özgün görev metni</summary><div id="issue" lang="en"></div></details>
+<section class="controls">
+  <div class="tools">
+    <div class="tabs"><button id="changes" aria-pressed="true">Değişen bölümler</button><button id="full" aria-pressed="false">Tam dosya</button></div>
+    <select aria-label="Değişikliğe git" id="jump"></select>
+  </div>
+  <div class="key"><span>Değişen veya silinen satır</span><span class="new">Yeni satır</span></div>
+</section>
+<div id="frame" tabindex="0" aria-label="Kod karşılaştırması">
+<table><thead><tr><th>Başlangıç sürümü</th><th><b>A</b> Birinci yama</th><th><b>B</b> İkinci yama</th></tr></thead><tbody id="code"></tbody></table>
+</div>
+<footer>İki adayı başlangıç sürümüyle karşılaştırın. Hangi çözüm daha kolay anlaşılır ve değiştirilir? Kararınızı dosya ve satır numarasıyla gerekçelendirin. İki çözüm denk olabilir.</footer>
+</main>
+<script type="application/json" id="data">__PILOT_DATA__</script>
+<script>
+const cases=JSON.parse(document.querySelector('#data').textContent);
+const el=id=>document.getElementById(id);
+const notes={}, fields=['clarity','change','choice','reason'];
+for(const id of ['clarity','change']){
+  el(id).add(new Option('Seçin',''));
+  ['A belirgin biçimde daha iyi','A biraz daha iyi','Denk','B biraz daha iyi','B belirgin biçimde daha iyi']
+    .forEach((label,i)=>el(id).add(new Option(label,String(i-2))));
+}
+el('rate').onclick=()=>{
+  const id=cases[el('cases').selectedIndex].id;
+  el('ratingTitle').textContent=id+' · Pilot değerlendirmesi';
+  fields.forEach(k=>el(k).value=notes[id]?.[k]??'');
+  el('form').showModal();
+};
+el('close').onclick=()=>el('form').close();
+el('form').oninput=()=>{
+  const id=cases[el('cases').selectedIndex].id;
+  notes[id]=Object.fromEntries(fields.map(k=>[k,el(k).value]));
+  if(!fields.some(k=>notes[id][k]))delete notes[id];
+  el('export').disabled=!Object.keys(notes).length;
+};
+el('export').onclick=()=>{
+  const records=cases.filter(c=>notes[c.id]).map(c=>{
+    const n=notes[c.id];
+    return {id:c.id,repo:c.repo,modul:c.path,commit:c.revision,
+            anlasilabilirlik:n.clarity===''?null:Number(n.clarity),
+            degistirilebilirlik:n.change===''?null:Number(n.change),
+            tercih:n.choice,gerekce:n.reason};
+  });
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(records,null,2)],{type:'application/json'}));
+  a.download='pilot-notlari.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+let full=false;
+cases.forEach((c,i)=>el('cases').add(new Option(c.id+' · '+c.repo,i)));
+function draw() {
+  const c=cases[el('cases').selectedIndex];
+  el('heading').textContent=c.path.split('/').pop();
+  el('meta').textContent=c.repo+'   /   '+c.path+'   ·   '+c.revision.slice(0,12);
+  el('issue').textContent=c.issue;
+  el('full').setAttribute('aria-pressed',String(full));
+  el('changes').setAttribute('aria-pressed',String(!full));
+  const visible=new Set(), starts=[];
+  c.rows.forEach((r,i)=>{
+    if(!r[3]&&!r[4])return;
+    if(!i||(!c.rows[i-1][3]&&!c.rows[i-1][4]))starts.push(i);
+    for(let j=i-4;j<=i+4;j++)visible.add(j);
+  });
+  el('jump').replaceChildren(new Option('Değişikliğe git…',''));
+  starts.forEach((i,n)=>{
+    const r=c.rows[i],col=r.findIndex(x=>x!==null);
+    el('jump').add(new Option((n+1)+'. bölüm · '+['Başlangıç','A','B'][col]+' '+(r[col]+1),i));
+  });
+  const html=[];
+  let skipped=0;
+  function gap(){
+    if(skipped)html.push('<tr class="gap"><td colspan="3">⋯ '+skipped+' ortak satır gizlendi ⋯</td></tr>');
+    skipped=0;
+  }
+  c.rows.forEach((r,i)=>{
+    if(!full&&!visible.has(i)){skipped++;return;}
+    gap();
+    html.push('<tr id="row'+i+'">');
+    for(let j=0;j<3;j++){
+      const n=r[j];
+      if(n===null){html.push('<td class="blank"></td>');continue;}
+      const cls=j===0?(r[3]||r[4]?'old':''):(r[j+2]?'add':'');
+      html.push('<td class="'+cls+'"><div class="code"><i>'+(n+1)+'</i><pre>'+c.lines[j][n]+'</pre></div></td>');
+    }
+    html.push('</tr>');
+  });
+  gap();
+  el('code').innerHTML=html.join('');
+  el('frame').scrollTo(0,0);
+}
+el('cases').onchange=()=>{el('task').open=false;draw()};
+el('full').onclick=()=>{full=true;draw()};
+el('changes').onclick=()=>{full=false;draw()};
+el('jump').onchange=e=>{
+  if(!e.target.value)return;
+  const frame=el('frame'),row=el('row'+e.target.value);
+  frame.scrollTop+=row.getBoundingClientRect().top-frame.getBoundingClientRect().top-70;
+};
+draw();
+</script>
+</html>

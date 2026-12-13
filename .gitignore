@@ -1,0 +1,10 @@
+.venv/
+.env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+data/.cache/
+data/*.tmp
+data/pilot.json
+pilot-notlari*.json
+results/raw/

@@ -4,23 +4,45 @@ Aynı görevi çözen iki ajan yamasından hangisi bakım açısından tercih ed
 
 **[Beş pilotu tarayıcıda aç](results/pilot.html)** · [Deney planı](docs/yama_secimi_plani.md) · [Ders yönergesi](docs/yonerge.pdf) · [Okuma notları](docs/literature_review.md)
 
+## Çevrimdışı ajan deneyi
+
+`src/experiment.py` beş pilotu doğrulanmış yerel kaynaklardan çalıştırır. Model servisine bağlanmaz ve insan yanıtlarını okumaz. Python ortamı, benchmark önbelleği, temel kaynaklar ve pilotların commit arşivleri hazır olmalıdır. Eksik dosyada otomatik indirme yapılmaz.
+
+```powershell
+.\.venv\Scripts\python.exe -B -X utf8 src\experiment.py --pilot P01
+.\.venv\Scripts\python.exe -B -X utf8 src\experiment.py
+.\.venv\Scripts\python.exe -B -X utf8 src\experiment.py --experiment
+```
+
+İlk komut Scrapy örneğini, ikincisi beş pilotu seçici yönlendirmeyle çalıştırır. Son komut her örnek için iki rolü de çalıştırır. M1 statik oy, M2 Reviewer, M3 Investigator, M4 seçici yönlendirme, M5 aynı sayıda ikinci incelemeyi rastgele seçen karşılaştırmadır. M6, M4 ile aynı örneklerde bağımsız bir araçsız ikinci inceleme yapar. Yönlendirme yoksa M6 ilk kararı korur.
+
+LangGraph, statik ölçüm ve Reviewer adımlarını paralel başlatır. Router ikisi tamamlanınca çalışır. Araç erişimli Investigator ayrı bir graf içinde karar ile araç çağrısı arasında seçim yapar. M6 grafında araç düğümü bulunmaz. Pydantic, puanları ve kanıt alanlarını doğrular. `src/chat_policy.py` bir LangChain sohbet modeli oluşturucusunu kabul eder. Bu bağlantı yerel test mesajlarıyla sınandı. Gerçek sağlayıcı seçilmedi ve çevrimdışı komutlarda bu bağlantı kullanılmaz.
+
+Deney modunda `runs.jsonl` içindeki `escalated` yönlendirmeyi, `no_tools` M6'nın bağımsız inceleme kaydını gösterir. `methods.M6` ile `methods.M4` aynı görevde karşılaştırılabilir. `role_errors` rol bazında hataları saklar. Çevrimdışı kurallar aynı girdiye aynı kararı verdiğinden araçsız ikinci kararın ilk kararla örtüşmesi beklenir.
+
+- `src/workflow.py` iki role görev metnini ve üç kaynak sürümünü verir. Reviewer araç kullanamaz. Metrik oyu ile Reviewer aynı A veya B kararını verirse M4 ilk kararı korur. Denklik veya uyuşmazlıkta Investigator önceki oyları görmeden en fazla dört salt okunur araç çağrısı yapabilir.
+- `src/offline.py` akışı sınamak için olumsuz koşulları, tekrarlanan koşulları ve yeni bir yardımcı fonksiyonun birden çok noktadan çağrılmasını kullanan deneme kuralları içerir. Görev metninin anlamını değerlendirmez. Bu puanlar akademik bulgu veya LLM sonucu olarak kullanılamaz. Politika her adımda bir araç isteği ya da bir karar döndürür.
+- `results/raw/workflow/<UTC>/runs.jsonl` dosyasında her satır bir pilot çalışmasıdır. Girdi özeti, kararlar, yönlendirme gerekçesi, araç istekleri ve sonuçları, kaynak kanıtı, süre ve hata kaydedilir. Kanıtın doğru sürümde ve satırda bulunduğu kontrol edilir. Gerekçenin doğruluğu bu kontrolle kanıtlanmaz. Geçersiz karar `null` olur. Deney modunda `m5.jsonl` ayrıca 625 tohumu ile 1.000 rastgele seçimi saklar. Çıktılar kaynak kod parçaları içerir ve Git dışında kalır.
+
+Windows başlatıcıları ve [zamanlanmış görev kurulum betiği](scripts/register_backup.ps1) `scripts/` altındadır. Mevcut görev doğrudan `src/backup.py` çalıştırır.
+
 ## Yayındaki katılımcı sitesi
 
-[Çevrimiçi site](https://blg625-patch-study-26.lastcastle2048.chatgpt.site) için bu bilgisayarda **[Yonetim.cmd](Yonetim.cmd)** dosyasını aç. Yönetim bağlantısı gizlidir. `results/raw/site-access.sqlite` dosyasını güvenli bir yerde yedekle ve paylaşma. [Pilot.cmd](Pilot.cmd) önceki yerel deneyi açar. Yerel yanıtlar çevrimiçi veritabanına aktarılmadı.
+[Çevrimiçi site](https://blg625-patch-study-26.lastcastle2048.chatgpt.site) için bu bilgisayarda **[Yonetim.cmd](scripts/Yonetim.cmd)** dosyasını aç. Yönetim bağlantısı gizlidir. `results/raw/site-access.sqlite` dosyasını güvenli bir yerde yedekle ve paylaşma. [Pilot.cmd](scripts/Pilot.cmd) önceki yerel deneyi açar. Yerel yanıtlar çevrimiçi veritabanına aktarılmadı.
 
-Havuzu, kişi sayısını ve kişi başı görev sayısını seç. **Atamaları gör** bölümünde kişi başına görevlerin sırası ve A/B yönü görünür. **Yeniden dağıt** örnekleri ve sıraları değiştirir. **Grubu ve bağlantıları oluştur** ile önizlemeyi sabitle. Katılımcılara farklı satırlardaki **Linki kopyala** düğmeleriyle birer bağlantı ver. Her bağlantı bir katılımcı kaydını açar. Aynı bağlantıyı iki kişiye gönderme. Bağlantıyı alan biri o kişinin yerine yanıt verebilir. Yanıtları grup seçerek indir.
+Dinamik grupta **Tek katılım bağlantısı oluştur** ile aldığın ortak adresi paylaş. Her katılımcı kendi tarayıcı profilinden açmalı. Sabit grupta havuzu, kişi sayısını ve kişi başı görev sayısını seç. **Atamaları gör** bölümünde kişi başına görevlerin sırası ve A/B yönü görünür. **Yeniden dağıt** örnekleri ve sıraları değiştirir. **Grubu ve bağlantıları oluştur** ile önizlemeyi sabitle. Katılımcılara farklı satırlardaki **Linki kopyala** düğmeleriyle birer bağlantı ver. Her bağlantı bir katılımcı kaydını açar. Aynı bağlantıyı iki kişiye gönderme. Bağlantıyı alan biri o kişinin yerine yanıt verebilir. Yanıtları grup seçerek indir.
 
 Sabit grupta görev başına iki kişi atanır. Havuz büyüklüğü 50 veya 5'tir. Kişi sayısı × kişi başı görev sayısı çift olmalı ve havuzun iki katını aşmamalıdır. Daha küçük bir çarpım havuzun bir kısmını kullanır. Örneğin 20 × 5 ve 10 × 10 ana havuzun tamamını kapsar. 10 × 5 yalnızca 25 görevi kapsar. Farklı gruplar birbirinden bağımsızdır ve aynı görevleri içerebilir. Yeni ayarla oluşturulan grup önceki dağılımı değiştirmez.
 
 ## Veri ve yedekleme
 
-Çevrimiçi gruplar Cloudflare D1 üzerindeki `DB` bağlantısının `reviews` tablosunda tutulur. Yerel pilot ve ana çalışma SQLite kullanır. **[Yedekle.cmd](Yedekle.cmd)** her çalıştırıldığında yeni bir `results/raw/backups/` alt klasörüne mevcut yerel veritabanlarını ve çevrimiçi çalışmanın `online.json` arşivini kaydeder. Çevrimiçi yedek için bu bilgisayardaki site anahtarı gerekir. Yönetici panelindeki **Tüm grupları yedekle** yalnızca çevrimiçi arşivi indirir.
+Çevrimiçi gruplar Cloudflare D1 üzerindeki `DB` bağlantısının `reviews` tablosunda tutulur. Yerel pilot ve ana çalışma SQLite kullanır. **[Yedekle.cmd](scripts/Yedekle.cmd)** her çalıştırıldığında yeni bir `results/raw/backups/` alt klasörüne mevcut yerel veritabanlarını ve çevrimiçi çalışmanın `online.json` arşivini kaydeder. Çevrimiçi yedek için bu bilgisayardaki site anahtarı gerekir. Yönetici panelindeki **Tüm grupları yedekle** yalnızca çevrimiçi arşivi indirir.
 
 Çevrimiçi arşiv grup ayarlarını, atamaları, taslakları ve yanıtları içerir. Erişim anahtarları dahil değildir. Bu bir veri arşividir. Aynı erişim bağlantılarını otomatik olarak geri yüklemez. Yerel SQLite yedekleri özel bağlantıları da içerir. Yedekleri gizli tut ve Git'e ekleme. Bu bilgisayarda Windows Görev Zamanlayıcı’daki `BLG625-Study-Backup` her gün Türkiye saatiyle 19.00’da çalışır. Kullanıcının oturumu açık olmalıdır. Kaçırılan çalıştırma ilk fırsatta başlatılır. Hata sonrası 15 dakika arayla üç yeniden deneme yapılır. `status.json` dosyasındaki `errors` listesi boşsa işlem başarılıdır. Arşiv klasör adlarında UTC kullanılır. Projeyi taşırsan görevdeki çalışma dizinini ve Python yolunu güncelle. Bu yedekler aynı bilgisayarda saklanır.
 
 ## Yerel katılımcı sitesi
 
-Windows’ta [Pilot.cmd](Pilot.cmd) dosyasını çift tıkla. Açılan terminal çalıştığı sürece tarayıcıdaki **Araştırmacı paneli** kullanılabilir. Panelde bir katılımcının **Formu aç** bağlantısına tıkla. Bu bağlantı o kişinin kaydına yazar. Deneme için pilotu kullan. Üç seçim ve gerekçe zorunlu. Satır numarası isteğe bağlı. Formda satır numarasına tıklamak sürümü ve satırı otomatik seçer. “Taslak kaydedildi” yazısını gördükten sonra sekmeyi kapatabilirsin. Aynı bağlantı kaldığın yerden devam eder. Gönderilen karar kilitlenir.
+Windows’ta [Pilot.cmd](scripts/Pilot.cmd) dosyasını çift tıkla. Açılan terminal çalıştığı sürece tarayıcıdaki **Araştırmacı paneli** kullanılabilir. Panelde bir katılımcının **Formu aç** bağlantısına tıkla. Bu bağlantı o kişinin kaydına yazar. Deneme için pilotu kullan. Üç seçim ve gerekçe zorunlu. Satır numarası isteğe bağlı. Formda satır numarasına tıklamak sürümü ve satırı otomatik seçer. “Taslak kaydedildi” yazısını gördükten sonra sekmeyi kapatabilirsin. Aynı bağlantı kaldığın yerden devam eder. Gönderilen karar kilitlenir.
 
 Site yalnızca bu bilgisayarda çalışır. 127.0.0.1 adreslerini başka kişilere gönderme. Panelin bağlantısı tüm yanıtlara, katılımcı bağlantısı tek bir kişiye erişim verir. Bağlantıları gizli tut. Veri ve erişim anahtarları Git dışında `results/raw/pilot/study.sqlite` içinde saklanır. Terminali kapatmak kayıtları silmez. Panel, CSV veya JSON indirmeden önce gönderilmiş yanıtları yeniden okur. Taslaklar dışa aktarılmaz.
 

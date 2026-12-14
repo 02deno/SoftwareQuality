@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent $PSScriptRoot
+$root = (Resolve-Path -LiteralPath (Split-Path -Parent $PSScriptRoot)).Path
 $python = (Resolve-Path -LiteralPath (Join-Path $root '.venv\Scripts\pythonw.exe')).Path
 $name = 'BLG625-Study-Backup'
 $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name

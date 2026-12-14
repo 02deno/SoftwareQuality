@@ -4,10 +4,12 @@ import io
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar
 from pathlib import Path
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
+CACHE_ONLY = ContextVar("cache_only", default=False)
 CACHE = ROOT / "data" / ".cache"
 RUNS = "ed7fa382d5a6bbdd1524a0fde184f76fc88982e8"
 TASKS = "34d5a58864acf91613740a09ec5d205228dcfa39"
@@ -19,6 +21,8 @@ COLUMNS = ["instance_id", "trajectory_id", "repo", "canonical_model", "company",
 
 
 def download(url, limit, attempts=3):
+    if CACHE_ONLY.get():
+        raise FileNotFoundError("Offline run requires cached benchmark, sources and archives")
     for attempt in range(attempts):
         try:
             with urlopen(Request(url, headers={"User-Agent": "blg625-patch-study"}),

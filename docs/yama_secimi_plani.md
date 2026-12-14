@@ -21,6 +21,12 @@ Bir geliştirici, aynı gereksinim için aynı kaynak sürümüne uygulanabilen 
 **Ana soru**  
 Statik metriklerle ilk LLM incelemesi aynı adayı seçemediğinde çağrı grafını araştıran ikinci ajanı çalıştırmak, aynı sayıda rastgele ikinci incelemeye kıyasla insanların tercihine uyumu artırıyor mu? Her örneği derinlemesine incelemeye göre çağrı sayısı, süre ve ücret nasıl değişiyor?
 
+**Karşılaştırmalar**
+
+1. M4, yalnızca Reviewer kullanan M2’ye göre insan tercihiyle uyumu artırıyor mu?
+2. M4, eşit sayıda ikinci incelemeyi rastgele dağıtan M5’e göre daha başarılı mı?
+3. M4’ün yönlendirdiği örneklerde araç erişimi, aynı ikinci incelemenin araçsız sürümü M6’ya göre ne kadar katkı sağlıyor?
+
 Dersin 2. ve 5. seçenekleri yöntemi, 3. seçeneği incelenen kodu belirliyor. [TestGRAD](https://arxiv.org/abs/2610.10242) yeni testlerle adaylar arasında seçim yapıyor. [R4P](https://aclanthology.org/2026.findings-emnlp.1069/) birden fazla yamayı karşılaştıran bir doğrulayıcı eğitiyor. [ReviewBench-M](https://arxiv.org/abs/2612.07307) gerçek inceleme taleplerine yanıt veren kod değişikliklerini değerlendiriyor. Buradaki katkı, başarılı iki yama arasında **tasarım tercihi** için ikinci inceleme bütçesini metrik–LLM uyuşmazlığına göre dağıtma kuralını sınamak. Bu bir özgünlük gerekçesidir. Literatürde ilk olma iddiası yok.
 
 ## 2. Veri seçimi ve ilk karar noktası
@@ -89,7 +95,7 @@ Pilot için iki kişi aynı beş görevi değerlendirir. Ana çalışmanın öne
 - Her nitelik için −2 belirgin A üstünlüğü, −1 hafif A üstünlüğü, 0 denk, +1 hafif B üstünlüğü, +2 belirgin B üstünlüğü anlamına gelir. Genel tercihi ayrıca A, B veya denk olarak gerekçeyle kaydet. Puanları toplama. İnsanlardan iki patch’e dayalı somut bir gerekçe iste. Satır numarası isteğe bağlıdır. Sistem çıktısında en az bir kod konumu iste.
 - Her rol için iki farklı istem kullan. İlki tanımlardan, ikincisi gözlenebilir kod kanıtlarından başlar. Her girdiyi her istemle üç bağımsız kez çalıştır. İki rol aynı tekrar içinde aynı A/B sırasını görsün. Yönü kayıt sırasında ortak kimliğe çevir. İstem başına üç tekrar boyunca sırayı sabit tut. Sıra etkisini ayrıca pilotta ters çevrilmiş çiftlerle kontrol et.
 
-### Aynı kayıtlarla beş yöntem
+### Aynı kayıtlarla altı yöntem
 
 | Yöntem | Hangi karar kullanılır? |
 |---|---|
@@ -98,6 +104,11 @@ Pilot için iki kişi aynı beş görevi değerlendirir. Ana çalışmanın öne
 | M3 | Her örnekte yalnızca Investigator. İlk kararı görmediği için maliyete Reviewer çağrısı eklenmez. |
 | M4 | Uyuşmazlık veya denklik varsa Investigator, aksi durumda Reviewer |
 | M5 | Her istem ve tekrarda M4 ile aynı sayıda rastgele örneği Investigator’a gönder. Seçimi 1.000 kez benzeterek dağılımı göster. |
+| M6 | M4’ün yönlendirdiği aynı örneklerde yeni, araçsız bir Investigator çalıştır. Diğer örneklerde aynı Reviewer kararını kullan. |
+
+M6 kontrolü için görev, A/B sırası, başlangıç mesajları, rol, model ve çıkarım ayarları eşleşir. M6 çağrısına araç tanımları, M4 geçmişi, metrik oyları ve ilk karar verilmez. Geçersiz ilk kararda M4 ve M6 sonuçları eksik olarak kaydedilir. İkinci inceleme hatası yalnız ilgili koşulu etkiler.
+
+M4–M6 farkını önce yönlendirilen örneklerde, sonra tüm örneklerde eşleştirilmiş olarak raporla. Kaç kararın düzeldiğini ve kaçının bozulduğunu say. Araç çağırmayan M4 örneklerini de dahil et. Bu karşılaştırma araçlara erişim olanağının etkisini ölçer. Ek bağlam, çağrı sayısı ve işlem süresi de değişebileceğinden tek bir aracın nedensel etkisini ayırmaz.
 
 Deney sırasında Investigator’ı bütün çiftlerde çalıştır. Böylece M4 ve M5'in kaçıracağı hatalar da görülebilir. Yönlendirmeyi her tekrar için saklanan kararlar üzerinden yeniden hesapla. Uygulama demosunda yalnızca M4'ün gerektirdiği çağrıları yap. M5 ikinci inceleme **sayısını** eşitler, gerçekleşen token maliyeti değişebilir. M4 maliyetine ilk incelemelerin tamamını ve yönlendirilen ikinci incelemeleri dahil et. M3’ten pahalı çıkması da mümkündür.
 
@@ -105,7 +116,7 @@ Deney sırasında Investigator’ı bütün çiftlerde çalıştır. Böylece M4
 
 **Ek ölçümler** arasında A ve B için ayrı ayrı bire karşı diğerleri düzeninde precision, recall ve F1, sıralı puanlarda Kendall τ-b, tekrarlar ve istemler arasında karar değiştirme oranı bulunur. İnsan uyumunu uzlaşmadan önce ölç. Her görevde farklı kişi çiftleri varsa ham uyumu ve Krippendorff α değerini raporla. Nitelik puanlarında sıralı, genel tercihte nominal ölçek kullan. Ağırlıklı Cohen κ ölçümünü yalnız aynı iki kişinin tüm görevleri puanladığı tasarımda sıralı puanlara uygula. Görev düzeyinde eşleştirilmiş 10.000 bootstrap tekrarıyla %95 güven aralığı ver. Aynı projede kümelenmeyi proje bazında yeniden örnekleyerek kontrol et. Altı çağrıyı altı bağımsız görev sayma. Sınıf başına destek sayılarını göster. 15–20 civarında pozitif örnek yoksa ilgili sınıf sonuçlarını betimleyici olarak yorumla.
 
-**Maliyet** için 50 ana çift × 2 istem × 3 tekrar × 2 rol = 600 rol çalıştırması. 5 pilot ve 10 ek çift aynı düzenle 180 daha ekler. Araçlarla devam eden konuşmalar ve ters sıra kontrolü ek API çağrıları üretir. Tam koşudan önce pilotta ölçülen girdi, çıktı ve araç kullanımıyla tahmin yap. Gerçek deney bütçesini ve M4 kullanımında beklenen maliyeti ayrı raporla.
+**Maliyet** için 50 ana çift × 2 istem × 3 tekrar × 2 rol = 600 rol çalıştırması. Ana deneyde M6 için yönlendirilen her görev–istem–tekrar başına bir ek araçsız rol çalıştırması gerekir. Ana toplam 600 ile 900 arasındadır. 5 pilot ve 10 ek çift aynı düzenle 180 ile 270 arasında rol çalıştırması daha ekler. Araçlarla devam eden konuşmalar ve ters sıra kontrolü ek API çağrıları üretir. Tam koşudan önce pilotta ölçülen girdi, çıktı ve araç kullanımıyla tahmin yap. Gerçek deney bütçesini ve M4 kullanımında beklenen maliyeti ayrı raporla.
 
 ### Veri toplama sırasında yapılacaklar
 
@@ -124,7 +135,7 @@ Deney sırasında Investigator’ı bütün çiftlerde çalıştır. Böylece M4
 | 17–19 Aralık | Bağımsız etiketleme ve statik analiz | İnsanlar etiketlerken yazılım yalnız pilot verisiyle deneniyor. Metrik oyu ve çağrı grafı kontrol edilmiş. |
 | 20–21 Aralık | Uzlaşma ve iki rolün pilotu | İnsan etiketleri kilitli. Araçlar gerçek satırlara işaret ediyor. İstemler, model ve ücret tahmini kayıtlı. |
 | 22–23 Aralık | Ana koşular ve ayrı sızıntı kontrolü | Her girdi, istem, tekrar ve rol için bir sonuç veya açıklanmış hata var. |
-| 24–25 Aralık | Analiz ve gösterim | Beş yöntem tablosu, güven aralıkları, maliyet, varsa düzelen ve bozulan kararlardan birer örnek hazır. |
+| 24–25 Aralık | Analiz ve gösterim | Altı yöntem tablosu, güven aralıkları, maliyet, varsa düzelen ve bozulan kararlardan birer örnek hazır. |
 | 26–27 Aralık | Rapor, slaytlar ve prova | IEEE raporu, doğrulanmış kaynaklar, YZ kullanım beyanı ve 10 dakikalık sunum hazır. |
 | 28 Aralık | Son kontrol ve Ninova | Dosyaları açıp kontrol et. Yüklemeyi saat 23.00’ten önce tamamla. |
 

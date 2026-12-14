@@ -167,7 +167,12 @@ class Review:
         # Metrics are for the router only. No filesystem or execution tool is exposed.
         graph = self.graphs[version]
         if tool == "get_changed_blocks":
+            if arguments:
+                raise ValueError("Unexpected arguments")
             return self.get_changed_blocks(version)
         methods = {"get_callers": graph.get_callers, "get_callees": graph.get_callees,
                    "get_dependencies": graph.get_dependencies, "get_function_source": graph.get_function_source}
-        return methods[tool](**arguments)
+        method = methods[tool]
+        if tool != "get_dependencies" and arguments["symbol"] not in graph.nodes:
+            raise KeyError("Unknown symbol")
+        return method(**arguments)

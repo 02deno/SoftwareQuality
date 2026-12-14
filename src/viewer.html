@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
-<title>Yama karşılaştırması · BLG625</title>
+<title>Patch karşılaştırması · BLG625</title>
 <style>
 *{box-sizing:border-box}
 :root{color:#192d40;background:#f4f6f8;font:15px/1.5 "Segoe UI",sans-serif;--edge:#dbe2e7;--teal:#086859}
@@ -47,13 +47,35 @@ td{vertical-align:top;padding:0;font:13px/20px Consolas,"Courier New",monospace}
 i{font-style:normal;text-align:right;color:#758899;user-select:none;font-size:12px}
 pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;font:inherit}
 .old{background:#ffe9e5}.add{background:#def8ef}.blank{background:#f4f6f8}
+#frame mark{color:#072e28;background:#70e0bc;border-bottom:2px solid #06745a;border-radius:3px;font-weight:bold}
+#frame .old mark{background:#ffb2a7;color:#661d19;border-color:#bf4538}
+#frame .removed{display:block;margin:2px 6px 4px 51px;width:fit-content;padding:0 5px;border-radius:4px;background:#ffdad3;color:#822722;font:12px/19px Consolas,monospace;overflow-wrap:anywhere;white-space:pre-wrap;user-select:none}
+#frame .inserted{box-shadow:inset 4px 0 #108567}
+#frame .deleted{box-shadow:inset 4px 0 #c75441}
+#frame .removed:before{content:"− Silindi  ";font:600 12px system-ui}
+#frame .deleted .removed:before{content:"− Satır silindi"}
+#frame.plain mark{color:inherit;background:none;border:0;font-weight:inherit}
+#frame.plain .removed{display:none}
+#frame.plain .inserted,#frame.plain .deleted{box-shadow:none}
+.detailLabel input{accent-color:var(--teal)}.detailLabel{cursor:pointer;font-size:14px}
+#frame.straight .code{grid-template-columns:42px minmax(0,1fr);overflow:hidden}
+#frame.straight pre{white-space:pre;overflow:hidden}
+#frame.straight i{background:inherit}
+#pan{overflow-x:auto;margin-bottom:6px;scrollbar-color:#55867e #dee8e9}
+#pan div{height:1px}
+body.focusMode{overflow:hidden}
+body.focusMode main{position:fixed;inset:0;z-index:10;background:#f4f6f8;display:flex!important;flex-direction:column;max-width:none;padding:10px 14px}
+body.focusMode main>details,body.focusMode footer,body.focusMode .path{display:none}
+body.focusMode .item,body.focusMode .controls{margin:0 0 8px}
+body.focusMode h1{font-size:18px}
+body.focusMode #frame{flex:1;min-height:0;max-height:none}
 .gap td{background:#edf2f6;color:#5f7385;text-align:center;padding:4px;font:12px/20px "Segoe UI",sans-serif}
 .k,.kd,.kn,.kc,.ow{color:#7935ab;font-weight:bold}.nf,.nc,.nb{color:#105fa1}.s,.s1,.s2,.sd,.sa,.si{color:#95610a}.c1,.cm{color:#617588;font-style:italic}
 footer{color:#53687b;font-size:13px;margin-top:12px}
 @media(max-width:890px){.key{display:none}#frame{max-height:65vh}main{padding-top:12px}header{gap:10px}header select{min-width:0}.controls{margin-top:10px}}
 </style>
 <header>
-  <div class="brand"><svg viewBox="0 0 26 26" fill="none" stroke="#85dcc1" stroke-width="2"><path d="M13 21V10H5V6M13 10H21V6"/><circle cx="5" cy="4" r="2.5"/><circle cx="21" cy="4" r="2.5"/><circle cx="13" cy="22" r="2.5"/></svg>Yama karşılaştırması <small>BLG625</small></div>
+  <div class="brand"><svg viewBox="0 0 26 26" fill="none" stroke="#85dcc1" stroke-width="2"><path d="M13 21V10H5V6M13 10H21V6"/><circle cx="5" cy="4" r="2.5"/><circle cx="21" cy="4" r="2.5"/><circle cx="13" cy="22" r="2.5"/></svg>Patch karşılaştırması <small>BLG625</small></div>
   <nav><label for="cases">Kör pilot</label><select id="cases"></select></nav>
 </header>
 <main>
@@ -67,22 +89,33 @@ footer{color:#53687b;font-size:13px;margin-top:12px}
 <label>Anlaşılabilirlik<select id="clarity"></select></label>
 <label>Değiştirilebilirlik<select id="change"></select></label>
 <label>Genel tercih<select id="choice"><option value="">Seçin</option><option>A</option><option>Denk</option><option>B</option></select></label>
-<label>Gerekçe ve satır numarası<textarea id="reason" placeholder="Kararınızı etkileyen satırı ve nedenini yazın."></textarea></label>
+<label>Gerekçe (satır numarası isteğe bağlı)<textarea id="reason" placeholder="İki patch arasındaki hangi fark kararınızı etkiledi?"></textarea></label>
 <p>Notlar yalnızca bu sekmede tutulur. Sayfayı kapatmadan veya yenilemeden önce indirin.</p>
 <div class="tools"><button id="close" class="primary">Koda dön</button></div>
 </dialog>
-<details id="task"><summary>Özgün görev metni</summary><div id="issue" lang="en"></div></details>
+<details id="task"><summary>Yapay zekâya verilen görev (prompt)</summary><p style="margin:0 18px 12px;color:#086859"><b>Sizin göreviniz iki patch’i karşılaştırmak.</b> Aşağıdaki metin kodlama ajanlarından ne istendiğini açıklar. Bazı görevler kısaltılmıştır. Kod yazmanız veya bu talimatları uygulamanız gerekmiyor.</p><div id="issue" lang="en"></div></details>
+<details><summary>Değerlendirme ölçütü · İki patch nasıl karşılaştırılır?</summary>
+<div style="padding:0 18px 12px;max-width:90ch">
+<p><b>Anlaşılabilirlik.</b> Kodu ilk kez okuduğunuzu düşünün. Normal akışı ve bir istisnayı izleyin. Adlar, dallar ve durum değişiklikleri davranışı açıklıyor mu?</p>
+<p><b>Değiştirilebilirlik.</b> Her iki aday için aynı küçük kural değişikliğini hayal edin. Hangi fonksiyonların ve durum bilgilerinin birlikte güncellenmesi gerekir?</p>
+<p><b>Biraz</b> tek bir yerel farkı, <b>belirgin</b> akışı veya birden çok noktayı etkileyen farkı ifade eder. Anlamlı fark göremiyorsanız <b>denk</b> seçin. Yeterli bilgi yoksa boş bırakıp nedenini yazın.</p>
+<p>Genel tercihi ayrı değerlendirin. Ölçütler çatışırsa hangi sonucu neden daha önemli bulduğunuzu açıklayın. İki patch’ten somut bir örnek verin. Kod uzunluğu tek başına yeterli kanıt sayılmaz.</p>
+</div></details>
 <section class="controls">
   <div class="tools">
     <div class="tabs"><button id="changes" aria-pressed="true">Değişen bölümler</button><button id="full" aria-pressed="false">Tam dosya</button></div>
     <select aria-label="Değişikliğe git" id="jump"></select>
+    <label class="detailLabel"><input id="detailMode" type="checkbox" checked> Farkları vurgula</label>
+    <label class="detailLabel"><input id="wrapMode" type="checkbox" checked> Satırları kaydır</label>
+    <button id="expand" aria-pressed="false">Tam ekran</button>
   </div>
-  <div class="key"><span>Değişen veya silinen satır</span><span class="new">Yeni satır</span></div>
+  <div class="key"><span>Önceki kod</span><span class="new">Eklenen veya değişen kod</span></div>
 </section>
+<div id="pan" hidden tabindex="0" aria-label="Üç sütunu birlikte yatay kaydır"><div></div></div>
 <div id="frame" tabindex="0" aria-label="Kod karşılaştırması">
-<table><thead><tr><th>Başlangıç sürümü</th><th><b>A</b> Birinci yama</th><th><b>B</b> İkinci yama</th></tr></thead><tbody id="code"></tbody></table>
+<table><thead><tr><th>Başlangıç sürümü</th><th><b>A</b> Birinci patch</th><th><b>B</b> İkinci patch</th></tr></thead><tbody id="code"></tbody></table>
 </div>
-<footer>İki adayı başlangıç sürümüyle karşılaştırın. Hangi çözüm daha kolay anlaşılır ve değiştirilir? Kararınızı dosya ve satır numarasıyla gerekçelendirin. İki çözüm denk olabilir.</footer>
+<footer>İki adayı başlangıç sürümüyle karşılaştırın. Hangi çözüm daha kolay anlaşılır ve değiştirilir? Gerekçenize isterseniz satır numarası ekleyin. İki çözüm denk olabilir.</footer>
 </main>
 <script type="application/json" id="data">__PILOT_DATA__</script>
 <script>
@@ -121,6 +154,147 @@ el('export').onclick=()=>{
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
+// Compare text, never the syntax highlighting markup. Offsets use DOM UTF-16 units.
+function differences(before,after){
+ const a=Array.from(before),b=Array.from(after);
+ let start=0,m=a.length,n=b.length;
+ while(start<m&&start<n&&a[start]===b[start])start++;
+ while(m>start&&n>start&&a[m-1]===b[n-1]){m--;n--}
+ const offset=(xs,i)=>xs.slice(0,i).join('').length;
+ const parts=[];
+ function add(i,j,k,l){
+  if(i===j&&k===l)return;
+  parts.push([offset(a,i),offset(a,j),offset(b,k),offset(b,l)]);
+ }
+ if((m-start)*(n-start)>40000||m===start||n===start){
+  add(start,m,start,n);return parts
+ }
+ const width=n-start+1,dp=new Uint16Array((m-start+1)*width);
+ const at=(i,k)=>(i-start)*width+k-start;
+ for(let i=m-1;i>=start;i--)for(let k=n-1;k>=start;k--){
+  const p=at(i,k);
+  dp[p]=a[i]===b[k]?1+dp[p+width+1]:Math.max(dp[p+width],dp[p+1])
+ }
+ let i=start,k=start,old=i,fresh=k;
+ while(i<m&&k<n){
+  if(a[i]===b[k]){
+   add(old,i,fresh,k);old=++i;fresh=++k
+  }else if(dp[at(i+1,k)]>=dp[at(i,k+1)])i++;
+  else k++
+ }
+ add(old,m,fresh,n);
+ return parts
+}
+function highlightRanges(pre,ranges){
+ const merged=[];
+ for(const [a,b] of ranges.sort((x,y)=>x[0]-y[0])){
+  if(a===b)continue;
+  const last=merged.at(-1);
+  if(last&&a<=last[1])last[1]=Math.max(last[1],b);
+  else merged.push([a,b])
+ }
+ if(!merged.length)return;
+ const walker=document.createTreeWalker(pre,NodeFilter.SHOW_TEXT),nodes=[];
+ while(walker.nextNode())nodes.push(walker.currentNode);
+ let offset=0;
+ for(const node of nodes){
+  const text=node.data,fragment=document.createDocumentFragment();
+  let cursor=0;
+  for(const [a,b] of merged){
+   const lo=Math.max(0,a-offset),hi=Math.min(text.length,b-offset);
+   if(lo>=hi)continue;
+   const mark=document.createElement('mark');mark.textContent=text.slice(lo,hi);
+   fragment.append(text.slice(cursor,lo),mark);cursor=hi
+  }
+  if(cursor){fragment.append(text.slice(cursor));node.replaceWith(fragment)}
+  offset+=text.length
+ }
+}
+// Group nearby edits and include the complete local regex assertion around them.
+function blocks(before,after){
+ const result=[];
+ for(const part of differences(before,after)){
+  const last=result.at(-1);
+  if(last&&part[0]-last[1]<=2&&part[2]-last[3]<=2){
+   last[1]=part[1];last[3]=part[3]
+  }else result.push(part)
+ }
+ for(const p of result){
+  const [a,b,x,y]=p;
+  if(x===y)continue;
+  const left=before.lastIndexOf('(?',a),right=before.indexOf(')',b);
+  if(left<0||right<0||right-left>60||!/^[(][?](?:[=!]|<[=!])/.test(before.slice(left)))continue;
+  if(/[()]/.test(before.slice(left+2,right)))continue;
+  const start=x-(a-left),end=y+(right+1-b);
+  if(start<0||after.slice(start,x)!==before.slice(left,a)||after.slice(y,end)!==before.slice(b,right+1))continue;
+  p.splice(0,4,left,right+1,start,end)
+ }
+ return result
+}
+function emphasize(row,r){
+ const cells=row.cells,base=cells[0].querySelector('pre'),original=[];
+ for(let j=1;j<=2;j++){
+  if(!r[j+2])continue;
+  const cell=cells[j],pre=cell.querySelector('pre');
+  if(!base){if(pre)cell.classList.add('inserted');continue}
+  const removed=[];
+  if(!pre)cell.classList.add('deleted');
+  else{
+   const before=base.textContent,after=pre.textContent;
+   const parts=blocks(before,after);
+   for(const [a,b,x,y] of parts){
+    original.push([a,b]);
+    if(a!==b&&x===y)removed.push(before.slice(a,b))
+   }
+   highlightRanges(pre,parts.map(p=>p.slice(2)))
+  }
+  if(!pre||removed.length){
+   const label=document.createElement('span');label.className='removed';
+   if(pre)label.textContent=removed.map(s=>s.replace(/ /g,'·').replace(/\t/g,'⇥')).join('  …  ');
+   cell.append(label)
+  }
+ }
+ if(base)highlightRanges(base,original)
+}
+el('detailMode').onchange=e=>el('frame').classList.toggle('plain',!e.target.checked);
+const pan=el('pan'),frameBox=el('frame');
+let wide=[];
+function syncPan(){
+ for(const pre of wide)pre.scrollLeft=pan.scrollLeft
+}
+function sizePan(){
+ const straight=!el('wrapMode').checked;
+ frameBox.classList.toggle('straight',straight);
+ wide=[];let max=0;
+ for(const pre of frameBox.querySelectorAll('pre')){
+  if(!straight){pre.scrollLeft=0;continue}
+  const extra=pre.scrollWidth-pre.clientWidth;
+  if(extra>0){wide.push(pre);max=Math.max(max,extra)}
+ }
+ pan.hidden=!max;
+ if(max){pan.firstElementChild.style.width=(pan.clientWidth+max)+'px';syncPan()}
+}
+pan.onscroll=syncPan;
+el('wrapMode').onchange=sizePan;
+new ResizeObserver(sizePan).observe(frameBox);
+function focusMode(on){
+ document.body.classList.toggle('focusMode',on);
+ el('expand').textContent=on?'Tam ekrandan çık':'Tam ekran';
+ el('expand').setAttribute('aria-pressed',String(on));
+}
+function leaveFocus(){
+ focusMode(false);
+ if(document.fullscreenElement===document.documentElement)document.exitFullscreen().catch(()=>{})
+}
+el('expand').onclick=async()=>{
+ if(document.body.classList.contains('focusMode'))return leaveFocus();
+ focusMode(true);
+ try{await document.documentElement.requestFullscreen()}catch{/* Window-filling fallback */}
+};
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)focusMode(false)});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!el('form').open&&document.body.classList.contains('focusMode'))leaveFocus()
+});
 let full=false;
 cases.forEach((c,i)=>el('cases').add(new Option(c.id+' · '+c.repo,i)));
 function draw() {
@@ -161,7 +335,9 @@ function draw() {
   });
   gap();
   el('code').innerHTML=html.join('');
+  c.rows.forEach((r,i)=>{if(r[3]||r[4])emphasize(el('row'+i),r)});
   el('frame').scrollTo(0,0);
+  pan.scrollLeft=0;sizePan();
 }
 el('cases').onchange=()=>{el('task').open=false;draw()};
 el('full').onclick=()=>{full=true;draw()};
@@ -171,6 +347,6 @@ el('jump').onchange=e=>{
   const frame=el('frame'),row=el('row'+e.target.value);
   frame.scrollTop+=row.getBoundingClientRect().top-frame.getBoundingClientRect().top-70;
 };
-draw();
+if(cases.length)draw();
 </script>
 </html>

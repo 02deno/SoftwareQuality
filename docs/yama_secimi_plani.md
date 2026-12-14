@@ -3,8 +3,16 @@
 **13 Aralık 2026 | Çalışma planı | Hedef teslim 27 Aralık**  
 Ninova için son tarih 28 Aralık 2026 saat 23.00, İstanbul. Rapor iki sütunlu A4 IEEE PDF, sunum 10 dakikalık PDF veya PPTX. Sunum günü 30 Aralık. [Ders yönergesi](yonerge.pdf), s. 1–4.
 
-**13 Aralık uygulama durumu**  
-[Beş pilotun kodu ve alıştırma formu](../results/pilot.html) hazır. 69 çift teknik kontrolleri geçti. Bunların 50’si ana aday, 14’ü yedek. İnsan etiketleri ve LLM çıktıları henüz yok. Sonraki aşamada iki değerlendirici pilotlarda ölçütü netleştirecek.
+**14 Aralık uygulama durumu**
+[Beş pilotun kodu ve alıştırma formu](../results/pilot.html) hazır. 69 çift teknik kontrolleri geçti. Bunların 50’si ana aday, 14’ü yedek. İlk katılımcının beş pilot yanıtı kayıtlı. Ana değerlendirme ve model çalışması henüz başlamadı. Ölçüt pilot ekranına eklendi. İki değerlendiricinin alıştırmada netleştirmesi bekleniyor.
+
+**P01 alıştırması**
+Scrapy’de eşit yükteki üç kuyruğu düşünün. Birinden son istek alındığında sıradaki seçimi takip edin. A için 371–403 ve 413–425, B için 372–412 ve 420–432 satırlarını inceleyin. `peek()` ve `pop()` aynı seçim kuralını kullanıyor. Hangisinin sırayı ilerlettiğini nereden anlıyorsunuz? Yarın eşitlik bozma kuralı değişirse hangi noktaları birlikte güncellemeniz gerekir? Her iki soruya iki yama için de cevap verin. Sistem oylarına bakmadan puanlarınızı kaydedin.
+
+**Ölçüm kapsamı**
+`src/analysis.py` pilotlarda her fonksiyonun çevrimsel ve bilişsel karmaşıklığını bir kez toplar. İç fonksiyonların gövdelerini üst fonksiyondan ayırır. Fonksiyon gövdelerindeki maksimum blok derinliğini ve modülün mantıksal satır sayısını ölçer. Bu dosyanın grafı modül içiyle sınırlı.
+
+`src/repository.py` beş pilotun üçer sürümünde denendi. [Scrapy örneği](../results/graph.html) ayrı bir geliştirme ekranıdır. Depo grafı üst düzey importları, takma adları, self/cls çağrılarını ve kurucuda doğrudan oluşturulan bazı nesneleri izler. İç fonksiyonlar, dinamik yönlendirme ve kalıtım tam kapsanmaz. Çözülemeyen çağrılar ayrı saklanır. Bir bağlantının görünmemesi çağrının bulunmadığını kanıtlamaz. `get_quality_metrics` yalnız yönlendirme için kullanılır.
 
 ## 1. Karar ve araştırma sorusu
 
@@ -44,7 +52,8 @@ Dosya yollarıyla test, örnek, belge ve benzeri dizinleri ayırdım. Karşıla�
 - Her çiftte üç modülün AST’leri karşılaştırıldı. Yorum, biçim veya docstring farkı tek başına kabul edilmedi. Test başarısı veri kümesinden geliyor. İşlevsel testler yeniden çalıştırılmadı.
 - Tekrarları kaldıran eşleştirme 57 projede 69 çift verdi. 5 pilot 4 projeden, 50 ana aday 43 projeden, 14 yedek 14 projeden geliyor. Aynı proje farklı gruplarda bulunabilir. `data/sample.json` dosyasındaki aday kimlikleri ve SHA-256 özetleri kör değerlendiricilerden ayrı tutulur.
 
-**Örneklem kilidinden önce** altı ana ve bir yedek görevde otomatik denetimin işaretlediği çözüm ifadesi, kod farkı, bağlantı veya özel metin işaretlerini incele. Tarama bir uyarıdır. İpucu olduğu doğrulanırsa gereksinimi koruyan kısa ve tarafsız bir metni tüm yöntemlere aynı şekilde ver. Kaynak ve lisans kayıtlarını tamamla.
+**Körleme kontrolü**
+Altı ana ve bir yedek görevdeki uyarılar incelendi. Kod önerileri, bağlantılar ve özel işaretlemeler yerine gereksinimleri koruyan kısa İngilizce görev metinleri `src/prompts.py` içinde görev kimliğine bağlandı. İnsan ve model girdilerinde aynı `issue_for` işlevini kullan. Otomatik tarama bütün ipuçlarının kaldırıldığını garanti etmez. Örneklem kilidinden önce son metin kontrolünü ve lisans kayıtlarını tamamla.
 
 **Yazılım birimi** bir Python modülü. Bir gözlem, aynı görev ve aynı temel modül için iki aday değişikliktir. İki aday tek gözlemdir. Aynı görevi ya da aynı proje ve dosya yolunu iki kez sayma. Python modülü seçimi, yeni yardımcı fonksiyonlara taşınan karmaşıklığın da incelenmesini sağlar.
 
@@ -66,18 +75,18 @@ Dosya yollarıyla test, örnek, belge ve benzeri dizinleri ayırdım. Karşıla�
 | Metrik tercihi | Her ölçütte değişimi daha düşük olan adaya bir oy ver. Örneğin −2, −1’e üstün gelir. Eşit ölçütler oy kullanmasın. Oylar eşitse sonuç “denk”. Eşit ağırlık ve ilişkili ölçütlerin aynı etkiyi birkaç kez sayabilmesi sınırlılıktır. |
 | İlk inceleme | Reviewer görev ve kodla bağımsız değerlendirme yapar. Ek araç çağırmaz. |
 | Yönlendirme | Metrik tercihi ve Reviewer aynı adayı seçerse ilk kararı koru. Diğer durumlarda, iki taraf da “denk” dediğinde dahi, Investigator kararını kullan. |
-| İkinci inceleme | Investigator önceki oyları görmez. Aynı girdiye ek olarak `get_callers`, `get_callees`, `get_function_source` ve `get_changed_blocks` arasından en fazla dört salt okunur araç çağrısı seçer. İki adaya da erişebilir. Çözümlenemeyen dinamik çağrıları “bilinmiyor” diye kaydet. |
+| İkinci inceleme | Investigator önceki oyları görmez. Aynı girdiye ek olarak `get_callers`, `get_callees`, `get_function_source`, `get_dependencies` ve `get_changed_blocks` arasından en fazla dört salt okunur araç çağrısı seçer. İki adaya da erişebilir. Çözümlenemeyen dinamik çağrıları “bilinmiyor” diye kaydet. |
 | Raporlama | Son kararın kaynağını ve kod kanıtını göster. Geçersiz yanıt veya zaman aşımı olursa “karar üretilemedi” olarak sakla. Bunu “denk” ile birleştirme. |
 
 İlk aday model [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna). İki rol için aynı sürümü ve desteklenen aynı çıkarım ayarlarını kullan. Pilot için JSON geçerliliğini, doğru araç çağrısını, kanıt satırlarının bulunmasını ve maliyeti ölç. Model veya istem değişirse pilotu yeniden çalıştır. Modeli ana etiketlere göre seçme.
 
 ## 4. Deney ve insan referansı
 
-İki gönüllü değerlendirici, pilotta ölçütü netleştirdikten sonra ana çiftleri birbirlerinin puanlarını ve sistem çıktılarını görmeden inceler. İkisine de aynı görev, iki aday ve aynı sürümlerdeki ilgili kodlara erişim ver. A/B yönünü dengeli ata, görev sırasını karıştır. Eşleştirme anahtarını ayrı tut. Önce bireysel puanları sakla, sonra anlaşmazlıkları tartış. Uzlaşma yoksa kaydı işaretle ve sayısını raporla.
+Pilot için iki kişi aynı beş görevi değerlendirir. Ana çalışmanın önerilen dağılımında 10 gönüllü kişi başına 10 görevi inceler. Her görev iki farklı kişiye ters A/B yönünde verilir. Katılımcı sayısını ve dağılımı veri toplamadan önce kesinleştir. Görev sırasını karıştır. Katılımcılar birbirlerinin puanlarını ve sistem çıktılarını görmez. Eşleştirme anahtarını ayrı tut. Önce bireysel puanları sakla, sonra anlaşmazlıkları tartış. Uzlaşma yoksa kaydı işaretle ve sayısını raporla. Bilgi yetersiz yanıtlarını denk sayma. Her analizde kullanılan görev sayısını belirt.
 
 - **Anlaşılabilirlik** için bir geliştiricinin davranışı takip ederken kaç ayrı noktayı birlikte düşünmesi gerektiğini değerlendir.
 - **Değiştirilebilirlik** için benzer bir kural değiştiğinde kaç bağımsız dalı ya da kopyalanmış parçayı güncellemek gerekeceğini değerlendir.
-- Her nitelik için −2 belirgin A üstünlüğü, −1 hafif A üstünlüğü, 0 denk, +1 hafif B üstünlüğü, +2 belirgin B üstünlüğü anlamına gelir. Genel tercihi ayrıca A, B veya denk olarak gerekçeyle kaydet. Puanları toplama. İnsan gerekçesinde ve sistem çıktısında en az bir kod konumu iste.
+- Her nitelik için −2 belirgin A üstünlüğü, −1 hafif A üstünlüğü, 0 denk, +1 hafif B üstünlüğü, +2 belirgin B üstünlüğü anlamına gelir. Genel tercihi ayrıca A, B veya denk olarak gerekçeyle kaydet. Puanları toplama. İnsanlardan iki patch’e dayalı somut bir gerekçe iste. Satır numarası isteğe bağlıdır. Sistem çıktısında en az bir kod konumu iste.
 - Her rol için iki farklı istem kullan. İlki tanımlardan, ikincisi gözlenebilir kod kanıtlarından başlar. Her girdiyi her istemle üç bağımsız kez çalıştır. İki rol aynı tekrar içinde aynı A/B sırasını görsün. Yönü kayıt sırasında ortak kimliğe çevir. İstem başına üç tekrar boyunca sırayı sabit tut. Sıra etkisini ayrıca pilotta ters çevrilmiş çiftlerle kontrol et.
 
 ### Aynı kayıtlarla beş yöntem
@@ -94,9 +103,16 @@ Deney sırasında Investigator’ı bütün çiftlerde çalıştır. Böylece M4
 
 **Birincil sonuç** her yöntemin A/B/denk kararının insan uzlaşmasıyla tam uyumu. Her tekrardaki doğru kararı 1, diğerlerini 0 olarak kodla. Önce aynı örneğin altı sonucundaki uyum oranını, sonra görevler genelinde ortalamayı al. Sistem hatalarını paydada tut. M4 ile M5 arasındaki farkı ve M4'ün M2'ye göre düzelttiği veya bozduğu kararları ver. M3 ile M4'ün uyum ve maliyet farkını birlikte göster. Uyuşmazlık çok azsa kazanç hakkında güçlü çıkarım yapma.
 
-**Ek ölçümler** arasında A ve B için ayrı ayrı bire karşı diğerleri düzeninde precision, recall ve F1, sıralı puanlarda Kendall τ-b, bağımsız insan puanlarında ağırlıklı Cohen κ, tekrarlar ve istemler arasında karar değiştirme oranı bulunur. Görev düzeyinde eşleştirilmiş 10.000 bootstrap tekrarıyla %95 güven aralığı ver. Aynı projede kümelenmeyi proje bazında yeniden örnekleyerek kontrol et. Altı çağrıyı altı bağımsız görev sayma. Sınıf başına destek sayılarını göster. 15–20 civarında pozitif örnek yoksa ilgili sınıf sonuçlarını betimleyici olarak yorumla.
+**Ek ölçümler** arasında A ve B için ayrı ayrı bire karşı diğerleri düzeninde precision, recall ve F1, sıralı puanlarda Kendall τ-b, tekrarlar ve istemler arasında karar değiştirme oranı bulunur. İnsan uyumunu uzlaşmadan önce ölç. Her görevde farklı kişi çiftleri varsa ham uyumu ve Krippendorff α değerini raporla. Nitelik puanlarında sıralı, genel tercihte nominal ölçek kullan. Ağırlıklı Cohen κ ölçümünü yalnız aynı iki kişinin tüm görevleri puanladığı tasarımda sıralı puanlara uygula. Görev düzeyinde eşleştirilmiş 10.000 bootstrap tekrarıyla %95 güven aralığı ver. Aynı projede kümelenmeyi proje bazında yeniden örnekleyerek kontrol et. Altı çağrıyı altı bağımsız görev sayma. Sınıf başına destek sayılarını göster. 15–20 civarında pozitif örnek yoksa ilgili sınıf sonuçlarını betimleyici olarak yorumla.
 
 **Maliyet** için 50 ana çift × 2 istem × 3 tekrar × 2 rol = 600 rol çalıştırması. 5 pilot ve 10 ek çift aynı düzenle 180 daha ekler. Araçlarla devam eden konuşmalar ve ters sıra kontrolü ek API çağrıları üretir. Tam koşudan önce pilotta ölçülen girdi, çıktı ve araç kullanımıyla tahmin yap. Gerçek deney bütçesini ve M4 kullanımında beklenen maliyeti ayrı raporla.
+
+### Veri toplama sırasında yapılacaklar
+
+- Tek dinamik ana grubun kimliğini ve veri sürümünü kaydet. Alıştırma kayıtlarını ayır. Dağıtım kişi başına en fazla 10 görev ve görev başına iki yanıt hedefler. Katılımcı sayısı baştan sabit değildir. Aynı grubun bağlantısını kullan.
+- İzleme sırasında yalnızca katılım, süre ve kapsama sayılarını gör. Model istemlerini ve yönlendirme kuralını pilot görevlerde geliştir. Ana yanıtları model seçimi ve istem düzenleme için kullanma.
+- Gönderilen yanıt, iki geçerli tercih ve uzlaşma sağlanan görev sayılarını ayrı raporla. Eksik katılımda önce tek yanıtlı görevleri tamamlamaya çalış. Çelişkili oyları otomatik olarak denk sayma. Aynı katılımcıların birden çok görevi değerlendirdiğini belirt.
+- Önce kayıtlı örnek çıktılarla karar, araç bütçesi, satır doğrulama ve maliyet günlüğünü sına. Ardından beş pilotta gerçek model maliyetini ölç. Ana koşudan önce deney ayarlarını sabitle.
 
 ## 5. Teslim takvimi
 

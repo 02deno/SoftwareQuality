@@ -9,6 +9,8 @@ from benchmark import BUNDLE, load_benchmark
 from pairs import apply_patch, inspect_patch, safe_path, structure
 from prepare import MANIFEST, match, review_flags
 from report import layout, replay
+from analysis import compare, inspect_module
+from prompts import issue_for
 
 
 DIFF = """diff --git a/mod.py b/mod.py
@@ -22,6 +24,31 @@ DIFF = """diff --git a/mod.py b/mod.py
 
 
 class SelectionTests(unittest.TestCase):
+    def test_graph_and_nested_counts(self):
+        graph = inspect_module("""class Queue:
+    def choose(self):
+        def inner():
+            if ready:
+                return 1
+        return inner()
+    async def pop(self):
+        other.choose()
+        return self.choose()
+""")
+        self.assertIn(["Queue.pop", "Queue.choose", 9], graph["edges"])
+        self.assertIn(["Queue.choose", "Queue.choose.inner", 6], graph["edges"])
+        self.assertEqual(graph["unresolved"], [["Queue.pop", 8]])
+        self.assertEqual(graph["metrics"]["cc"], 4)
+        self.assertEqual(graph["metrics"]["cognitive"], 1)
+        self.assertEqual(graph["metrics"]["nesting"], 1)
+
+    def test_metric_symmetry(self):
+        a = "def f(x): return x"
+        b = "def f(x):\n    if x: return x\n    return 0"
+        self.assertEqual(compare([a, a, b])["preference"], "A")
+        self.assertEqual(compare([a, b, a])["preference"], "B")
+        self.assertEqual(compare([a, b, b])["preference"], "Denk")
+
     def test_separate_copies(self):
         name, changes, files = inspect_patch(DIFF)
         self.assertEqual((name, len(changes), files), ("mod.py", 2, ("mod.py",)))
@@ -78,6 +105,7 @@ class SelectionTests(unittest.TestCase):
         with patch("pairs.download", side_effect=AssertionError("uncached file")):
             for pair in sample:
                 with self.subTest(case=pair["id"]):
+                    self.assertFalse(review_flags(issue_for(pair, tasks[pair["task"]])))
                     a, b = pair["candidates"]
                     self.assertNotEqual(a["canonical_model"], b["canonical_model"])
                     for item in (a, b):

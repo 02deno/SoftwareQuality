@@ -1,0 +1,60 @@
+<style>
+#metrics{margin:24px 0;padding-top:20px;border-top:1px solid var(--edge)}
+#metrics h3{font-size:16px;margin:20px 0 10px}
+#metrics .summaryGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+#metrics .metric{background:#edf6f3;color:#155849;padding:14px;border-radius:10px;font-size:14px}
+#metrics strong{display:block;font-size:23px;font-variant-numeric:tabular-nums}
+#metrics .track{height:10px;background:#e0e9ed;border-radius:8px;overflow:hidden}
+#metrics .track div{height:100%;background:#09866d;border-radius:8px}
+#metrics .bars{display:grid;grid-template-columns:minmax(82px,1fr) 2fr minmax(80px,auto);gap:10px;align-items:center;font-size:14px;max-height:330px;overflow:auto}
+#metrics .bars span{text-align:right;font-variant-numeric:tabular-nums}
+#metrics .timing .track div{background:#4468a6}
+#metrics p{font-size:14px}
+#metrics summary{font-size:16px;background:#f4f8fa;border-radius:10px}
+#metrics .inside{padding:4px 15px 14px}
+@media(max-width:600px){#metrics .summaryGrid{grid-template-columns:1fr}}
+</style>
+<script>
+function statsFor(s){
+ const rows=s.records, count=rows.length, total=s.users.reduce((a,u)=>a+u.total,0)
+ const avg=xs=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null
+ const values=k=>rows.map(r=>r[k]).filter(Number.isFinite)
+ const byTask=new Map()
+ for(const r of rows){
+  if(!byTask.has(r.task))byTask.set(r.task,[])
+  byTask.get(r.task).push(r)
+ }
+ const both=[...byTask.values()].flatMap(g=>g.flatMap((a,i)=>g.slice(i+1).filter(b=>b.person!==a.person).map(b=>[a,b])))
+ const agreement=['choice','clarity','change'].map(key=>{
+  const valid=both.filter(g=>g.every(r=>r[key]!=null&&r[key]!=='?'))
+  return [valid.filter(([a,b])=>a[key]===b[key]).length,valid.length]
+ })
+ const people=s.users.map(u=>({id:u.id,done:u.done,total:u.total,
+   seconds:avg(rows.filter(r=>r.person===u.id).map(r=>r.seconds))}))
+ return {count,total,people,agreement,seconds:avg(values('seconds')),visible:avg(values('visible_seconds')),visibleCount:values('visible_seconds').length}
+}
+function analysisView(s){
+ const a=statsFor(s),root=document.createElement('section')
+ root.id='metrics'
+ el('stats').after(root)
+ const pct=(x,n)=>n?Math.round(100*x/n)+'%':'—'
+ const duration=x=>x==null?'—':Math.round(x)+' sn'
+ const tile=(label,big,small)=>'<div class="metric">'+label+'<strong>'+big+'</strong>'+small+'</div>'
+ const bar=(label,fraction,value)=>'<div>'+label+'</div><div class="track"><div style="width:'+Math.min(100,100*fraction)+'%"></div></div><span>'+value+'</span>'
+ const [same,paired]=a.agreement[0]
+ root.innerHTML='<h2>Grup analizi</h2>'
+ if(!a.total){root.innerHTML+='<p>İlk grubu oluşturduğunuzda analiz burada görünecek.</p>';return}
+ root.innerHTML+='<div class="summaryGrid">'+
+  tile('Tamamlanma',pct(a.count,a.total),a.count+' / '+a.total+' yanıt')+
+  tile('Ortalama süre',duration(a.seconds),'Görev başına')+
+  tile('Tercih uyumu',pct(same,paired),paired?same+' / '+paired+' çift':'Eşleşme bekleniyor')+'</div>'+
+  '<p>'+a.people.filter(p=>p.done===p.total).length+' / '+a.people.length+' kişi tüm görevlerini bitirdi. '+(a.visibleCount?'Ortalama görünür süre '+duration(a.visible)+' ('+a.visibleCount+' yanıt).':'Görünür süre kaydı henüz yok.')+'</p>'+
+  '<details open><summary>Katılımcı ilerlemesi ve süreler</summary><div class="inside"><h3>Tamamlanan görevler</h3><div class="bars">'+
+  a.people.map(p=>bar('Kişi '+p.id,p.done/p.total,p.done+' / '+p.total)).join('')+'</div>'+
+  '<h3>Görev başına ortalama süre</h3><div class="bars timing">'+a.people.map(p=>bar('Kişi '+p.id,(p.seconds||0)/Math.max(1,...a.people.map(q=>q.seconds||0)),duration(p.seconds))).join('')+
+  '</div><p>İlk açılıştan gönderime kadar geçen süre molaları içerir. Yalnızca gönderilmiş yanıtlar hesaba katılır.</p></div></details>'+
+  '<details open><summary>Değerlendiriciler arası uyum</summary><div class="inside"><p>Aynı görevdeki her farklı kişi çiftinin geçerli yanıtları ortak A/B sırasına çevrilir. Nitelik puanlarında tam eşleşme aranır. Bilgi yetersiz yanıtları dışarıda bırakılır.</p><div class="bars">'+
+  a.agreement.map(([m,n],i)=>bar(['Tercih','Anlaşılabilirlik','Değiştirilebilirlik'][i],n?m/n:0,n?m+' / '+n+' · '+pct(m,n):'—')).join('')+
+  '</div><p>Çizgi, karşılaştırılabilir çift bulunmadığını gösterir. Oranlar ham uyumdur.</p></div></details>'
+}
+</script>

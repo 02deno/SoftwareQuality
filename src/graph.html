@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scrapy · Çağrı grafı</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:#142d40;font:15px/1.5 system-ui}main{max-width:1240px;margin:auto;padding:32px 4%}
+header,nav,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1{margin:4px 0;font-size:30px;letter-spacing:-1px}
+small,h2{font:bold 12px system-ui;color:#486477;letter-spacing:1px}h2{text-align:center;margin:0 0 12px}
+button,select{font:inherit;color:inherit;border:1px solid #cedce2;border-radius:9px;background:white;padding:9px 14px;cursor:pointer;max-width:100%}
+button:hover,select:hover{border-color:#03847c}button[aria-pressed=true]{background:#086961;color:white;border-color:#086961}
+nav{margin:22px 0 16px;justify-content:start}select{flex:1;min-width:220px}
+#map{background:radial-gradient(#d4e1e7 .8px,transparent 1px) 0 0/16px 16px,#fbfdfd;border:1px solid #d5e0e4;border-radius:16px;display:grid;grid-template-columns:1fr 44px 1fr 44px 1fr;align-items:center;min-height:235px;padding:24px;max-height:480px;overflow:auto}
+section{min-width:0;text-align:center}section button,.focus{display:block;width:100%;padding:14px 10px;overflow-wrap:anywhere;margin:7px 0;box-shadow:0 3px 6px #21354e08}
+.focus{background:#14354b;color:white;border-radius:10px}.focus span{color:#bcece8}b{display:block;font:600 16px monospace}span{display:block;font-size:12px;color:#587184;margin-top:5px}
+i{text-align:center;font:26px system-ui;color:#138079}.bar{margin-top:18px;background:#203e53;padding:12px 18px;border-radius:12px 12px 0 0;color:#deeef5;font:14px monospace}
+#code{background:#102c40;color:#e3f6fc;overflow:auto;font:14px/1.7 Consolas,monospace;padding:12px 0;border-radius:0 0 12px 12px;max-height:450px}
+.line{white-space:pre;width:max-content;min-width:100%;padding-right:20px}em{display:inline-block;width:62px;color:#92afbf;font-style:normal;text-align:right;margin-right:18px;user-select:none}.changed{background:#155253}
+details{background:white;border-radius:10px;margin:10px 0;padding:12px 18px}summary{cursor:pointer}pre{overflow:auto}p{font-size:14px;color:#506879}
+@media(max-width:750px){#map{grid-template-columns:1fr;max-height:none}i{transform:rotate(90deg)}nav select{flex-basis:100%}}
+</style>
+<main>
+<header><div><small>BLG625　 /　 P01　 /　 SCRAPY</small><h1>Çağrı grafı</h1></div>
+<div id="tabs"><button value="base">Başlangıç</button> <button value="A">Yama A</button> <button value="B">Yama B</button></div></header>
+<nav><button id="home">pop()</button><button id="cross">Dosyalar arası örnek</button><select id="pick" aria-label="Fonksiyon"></select></nav>
+<div id="map"><section><h2>ÇAĞIRANLAR</h2><div id="left"></div></section><i>→</i><section><h2>SEÇİLİ FONKSİYON</h2><div id="center" class="focus"></div></section><i>→</i><section><h2>ÇAĞIRDIKLARI</h2><div id="right"></div></section></div>
+<p>Kartlara tıklayarak ilerle. Satır numaraları çağrının yapıldığı dosyaya ait. Statik analiz dinamik çağrıları kaçırabilir. Yeşil satırlar başlangıca göre eklenen veya değişen kodu gösterir.</p>
+<div class="bar" id="location"></div><div id="code"></div>
+<details><summary id="un"></summary><pre id="unknown"></pre></details>
+<details><summary>scrapy/pqueues.py bağımlılıkları</summary><pre id="deps"></pre></details>
+<details><summary>scrapy/pqueues.py değişen blokları</summary><pre id="diff"></pre></details>
+</main>
+<script>
+const data=__DATA__;
+const $=id=>document.getElementById(id), home='scrapy.pqueues.DownloaderAwarePriorityQueue.pop';
+let version='A',selected=home,g,incoming;
+function el(parent,tag,text,cls=''){
+ const n=document.createElement(tag);n.className=cls;n.textContent=text;parent.append(n);return n
+}
+function card(parent,name,info){
+ el(parent,'b',name.split('.').pop()+'()');
+ el(parent,'span',name.slice(0,name.lastIndexOf('.')));
+ el(parent,'span',info)
+}
+function side(id,edges=[]){
+ const panel=$(id);panel.replaceChildren();
+ const groups=new Map();
+ for(const [key,line] of edges){
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(line)
+ }
+ if(!groups.size)el(panel,'span','Çözümlenmiş çağrı yok');
+ for(const [key,lines] of groups){
+  const b=el(panel,'button','');
+  const file=g.nodes[id==='right'?selected:key][0];
+  card(b,key,file+' · '+lines.join(', '));b.onclick=()=>show(key)
+ }
+}
+function show(name){
+ selected=name;$('pick').value=name;
+ const [file,start,end]=g.nodes[name], focus=$('center');
+ focus.replaceChildren();card(focus,name,file+' · '+start+'–'+end);
+ side('left',incoming.get(name));side('right',g.out[name]);
+ $('map').scrollTop=0;
+ $('location').textContent=file+'  /  '+start+'–'+end;
+ const lines=(file===data.path?g.source:data.files[file]).split(/\r\n?|\n/);
+ const code=$('code');code.replaceChildren();
+ for(let i=start-1;i<end;i++){
+  const changed=file===data.path&&g.blocks.some(b=>b.after[0]<=i&&i<b.after[1]);
+  const row=el(code,'div','','line'+(changed?' changed':''));
+  el(row,'em',i+1);row.append(lines[i])
+ }
+ code.scrollTop=code.scrollLeft=0;
+ const u=g.unknown[name]||[];
+ $('un').textContent='Bu fonksiyonda hedefi belirlenemeyen çağrılar ('+u.length+')';
+ $('unknown').textContent=u.map(([raw,n])=>n+'  '+raw).join('\n')||'Yok'
+}
+function switchTo(v){
+ version=v;g=data.versions[v];incoming=new Map();
+ for(const [caller,edges] of Object.entries(g.out))for(const [target,n] of edges){
+  if(!incoming.has(target))incoming.set(target,[]);
+  incoming.get(target).push([caller,n])
+ }
+ for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.value===v);
+ const pick=$('pick');pick.replaceChildren();
+ for(const name of Object.keys(g.nodes).sort())pick.add(new Option(name,name));
+ $('deps').textContent=g.imports.join('\n');
+ $('diff').textContent=g.blocks.map(b=>['@@ -'+(b.before[0]+1)+','+b.old.length+' +'+(b.after[0]+1)+','+b.new.length+' @@',...b.old.map(x=>'- '+x),...b.new.map(x=>'+ '+x)].join('\n')).join('\n\n')||'Değişiklik yok';
+ show(g.nodes[selected]?selected:home)
+}
+for(const b of $('tabs').children)b.onclick=()=>switchTo(b.value);
+$('pick').onchange=e=>show(e.target.value);
+$('home').onclick=()=>show(home);
+$('cross').onclick=()=>show('scrapy.pqueues.ScrapyPriorityQueue.qfactory');
+switchTo(version)
+</script></html>

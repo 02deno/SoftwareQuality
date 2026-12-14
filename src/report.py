@@ -11,6 +11,7 @@ from pygments.lexers import PythonLexer
 from benchmark import ROOT, load_benchmark
 from pairs import apply_patch, decode, digest, inspect_patch, source
 from prepare import MANIFEST
+from prompts import issue_for
 
 
 def replay(pair, task):
@@ -72,7 +73,7 @@ def build_case(pair, task):
             raise ValueError("Code line count changed during highlighting")
         colored.append(html)
     return {"id": pair["id"], "repo": pair["repo"], "path": pair["path"],
-            "revision": pair["base_commit"], "issue": task["problem_statement"],
+            "revision": pair["base_commit"], "issue": issue_for(pair, task),
             "lines": colored, "rows": list(layout(*lines))}
 
 

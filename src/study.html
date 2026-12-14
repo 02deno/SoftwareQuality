@@ -1,0 +1,178 @@
+<style>
+main,nav,#export{display:none}
+body.active main,body.active nav{display:block}
+body.active #landing{display:none}
+#landing{max-width:820px;margin:6vh auto;padding:0 18px}
+.panel{background:white;border:1px solid var(--edge);padding:clamp(16px,4vw,38px);border-radius:16px;box-shadow:0 8px 22px #142c4008}
+.panel p,.muted{color:#506578}.panel h1{margin:10px 0 18px}
+.tag{font-weight:bold;color:var(--teal);font-size:12px;letter-spacing:1.5px}
+.panel label{display:block;margin:18px 0}.panel select{display:block;margin-top:6px;max-width:100%}
+.panel button.primary{padding:10px 20px}progress{accent-color:#2bc69f;vertical-align:middle;width:130px;margin-left:14px}
+.person{display:flex;align-items:center;gap:14px;border-top:1px solid var(--edge);padding:14px 0;flex-wrap:wrap}
+.person a{margin-left:auto;color:var(--teal)}.person strong{min-width:88px}
+#code i{cursor:pointer;color:#276558;text-decoration:underline}
+#code i:hover,#code i.selected{background:#086859;color:white}
+#saveState{color:#136557;font-size:14px}
+dialog{max-height:90vh;overflow:auto}
+#ref{display:flex;gap:6px}#ref input{min-width:0;width:105px;padding:6px;border:1px solid #cdd8df;border-radius:6px}
+#warning{color:#af3225}.panel a{font-weight:600}#form .tools{justify-content:space-between}
+</style>
+<div id="landing"><section class="panel" id="panel">Çalışma yükleniyor…</section></div>
+<script>
+const token=location.hash.slice(1),panel=el('panel');
+let state,chain=Promise.resolve(),sending=false,seq=0;
+const api=async(action,more={})=>{
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action,...more})});
+ if(!r.ok)throw Error(r.status===403?'Bu bağlantı geçersiz.':'Kayıt yapılamadı. Bağlantınızı kontrol edin. Başka sekmede düzenlediyseniz sayfayı yenileyin.');
+ return r.json()
+};
+function download(name,text){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}));
+ a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+function admin(s){
+ panel.innerHTML='<div class="tag">ARAŞTIRMACI PANELİ</div><h1>Değerlendirme takibi</h1><p id="stats"></p><div id="people"></div><p>Her kişiye yalnız kendi özel bağlantısını verin. Bu panelin adresini paylaşmayın.</p><div class="tools"><button id="refresh" class="primary">Yenile</button><button id="json">JSON indir</button><button id="csv">CSV indir</button></div>';
+ const total=s.users.reduce((n,u)=>n+u.total,0);
+ el('stats').textContent=(s.users.length===2?'Pilot':'Ana çalışma')+' · '+s.records.length+' / '+total+' değerlendirme tamamlandı. Genel tercih uyumu '+(s.paired?s.agree+' / '+s.paired:'için henüz eşleşen yanıt yok')+'.';
+ if(location.hostname==='127.0.0.1'||location.hostname==='localhost')el('stats').textContent+=' Bu bağlantılar yalnızca bu bilgisayarda çalışır.';
+ for(const u of s.users){
+  const row=document.createElement('div');row.className='person';
+  row.innerHTML='<strong>Kişi '+u.id+'</strong><span>'+u.done+' / '+u.total+' görev</span><a target="_blank" rel="noopener">Formu aç ↗</a><button>Linki kopyala</button>';
+  const link=row.querySelector('a');link.href='/#'+u.token;
+  row.querySelector('button').onclick=async e=>{const b=e.target;try{await navigator.clipboard.writeText(link.href);b.textContent='Kopyalandı'}catch{prompt('Bağlantıyı kopyalayın',link.href)}};
+  el('people').append(row)
+ }
+ el('refresh').onclick=()=>location.reload();
+ analysisView(s);
+ for(const format of ['json','csv'])el(format).onclick=async()=>{
+  try{
+   const fresh=await api('load');
+   render(fresh);
+   if(!fresh.records.length){
+    el('stats').append(' Henüz gönderilmiş yanıt yok. Taslaklar dışa aktarılmaz.');return
+   }
+   const text=format==='json'?JSON.stringify(fresh.records,null,2):csvText(fresh.records);
+   download('yanitlar.'+format,text);
+   el('stats').append(' '+fresh.records.length+' kayıt için indirme başlatıldı.');
+  }catch(e){el('stats').textContent='İndirme başarısız. '+e.message}
+ }
+}
+function csvText(records){
+  const headers=['person','task','pos','experience','consent','flip','clarity','change','choice','seconds','visible_seconds','started','finished','shown_line','shown_reason'];
+  const cell=x=>'"'+String(x??'').replace(/^\s*[=+\-@]/,m=>typeof x==='string'?"'"+m:m).replaceAll('"','""')+'"';
+  return '\ufeff'+[headers,...records.map(r=>headers.map(k=>k.startsWith('shown_')?r.shown[k.slice(6)]:r[k]))].map(row=>row.map(cell).join(',')).join('\r\n')
+}
+window.addEventListener('focus',async()=>{
+ if(state?.users)try{render(await api('load'))}catch(e){el('stats').textContent=e.message}
+});
+function welcome(s){
+ panel.innerHTML='<div class="tag">İTÜ · BLG625　 /　 '+(s.total===5?'PİLOT':'ANA ÇALIŞMA')+'</div><h1>Hangi patch ile çalışmak daha kolay?</h1><p>Yapay zekâ ajanlarının aynı görev için hazırladığı iki Python patch’ini anlaşılabilirlik ve değiştirilebilirlik açısından karşılaştıracaksınız. '+s.total+' görev var. Kodları yan yana görmek için geniş ekran kullanın.</p><p><b>Nasıl değerlendireceksiniz?</b> Prompt, kodlama ajanlarına verilen görevi açıklar. Sizden kod yazmanız beklenmiyor. İki patch’i karşılaştırın ve tercihinizi gerekçelendirin. İsterseniz ilgili satır numarasına tıklayarak koddan örnek ekleyin. Gönderilen karar kilitlenir. Aynı bağlantıdan kaldığınız yere dönebilirsiniz.</p><p>Katılım gönüllüdür. Ders projesi için katılımcı kodu, onay zamanı, deneyim aralığı, taslaklar, yanıtlar, görev başına geçen süre ve sekmenin görünür kaldığı süre kaydedilir. Araştırmacı bu kayıtlara erişebilir. İsim veya iletişim bilgisi yazmayın. İstediğiniz an ayrılabilirsiniz. Önceden kaydedilen bilgiler saklanır.</p><label>Python ile geliştirme deneyiminiz<select id="experience"><option value="">Seçin</option><option value="0">1 yıldan az</option><option value="1">1–3 yıl</option><option value="2">3–5 yıl</option><option value="3">5 yıl ve üzeri</option></select></label><label><input type="checkbox" id="agree"> Çalışmaya katılmayı ve verilerimin bu amaçla kullanılmasını kabul ediyorum.</label><button class="primary" id="start" disabled>İlk göreve geç →</button><p id="warning"></p>';
+ el('experience').parentElement.insertAdjacentHTML('beforebegin',`<details><summary>Kısa alıştırma · Satır kanıtı nasıl yazılır?</summary>
+ <div style="padding:0 18px 12px"><p>Boş bir listede ilk öğe yerine varsayılan değer döndürülsün. İki örnekte hangi koşulun ne zaman çalıştığını takip edin.</p>
+ <pre>A  1   if not items:
+   2       return default
+   3   return items[0]
+
+B  1   return items[0] if items else default</pre>
+ <p>Örnek gerekçe “A’da 1–2. satırlarda boş liste için erken dönüş var. B’de 1. satırda iki sonucu birlikte görebiliyorum. Bu kadar kısa bir koşulda ikisini de aynı kolaylıkta takip ediyorum.”</p>
+ <p>Bu örnek puanlanmaz. İki patch arasındaki farkı kendi sözlerinizle açıklayın.</p></div></details>`);
+ panel.onchange=()=>el('start').disabled=!el('agree').checked||!el('experience').value;
+ el('start').onclick=async()=>{try{render(await api('consent',{experience:el('experience').value,agree:el('agree').checked}))}catch(e){el('warning').textContent=e.message}}
+}
+const form=el('form');
+for(const k of fields.slice(0,3))el(k).add(new Option('Bilgi yetersiz','?'));
+el('reason').maxLength=3000;
+el('reason').parentElement.firstChild.textContent='Gerekçe';
+form.querySelectorAll('p')[1].innerHTML='Satır numarası isteğe bağlı. Koddan seçebilir veya buraya yazabilirsiniz. <span id="ref"><select id="column" aria-label="Sürüm"><option value="A">A</option><option value="B">B</option><option value="0">Başlangıç</option></select><input aria-label="Satır" type="number" id="number" min="1" placeholder="Satır"></span><span id="warningForm" role="status"></span>';
+el('close').className='';
+el('close').insertAdjacentHTML('afterend','<button id="submit" class="primary">Değerlendirmeyi gönder</button>');
+el('rate').insertAdjacentHTML('beforebegin','<span id="saveState" role="status"></span>');
+el('cases').hidden=true;
+document.querySelector('nav label').id='step';
+el('cases').insertAdjacentHTML('afterend','<progress id="progress"></progress>');
+document.querySelector('#task + details').querySelector('div').innerHTML=document.querySelector('#task + details div').innerHTML.replace('boş bırakıp','“Bilgi yetersiz” seçip');
+let since=null;
+function elapsed(){
+ if(since===null)return;
+ const now=performance.now();
+ state.visible_ms+=now-since;since=now
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!state?.case||sending)return;
+ if(document.hidden){elapsed();since=null;save(false)}
+ else since=performance.now()
+});
+function render(s){
+ if(document.body.classList.contains('focusMode'))leaveFocus();
+ since=null;
+ state=s;
+ if(s.users)return admin(s);
+ if(s.welcome)return welcome(s);
+ if(s.between){
+  document.body.className='';
+  panel.innerHTML='<div class="tag">✓ YANIT KAYDEDİLDİ</div><h1>Görev '+(s.pos-1)+' tamamlandı</h1><p>'+s.total+' görevden '+(s.pos-1)+' tanesini değerlendirdiniz. Şimdi mola verebilirsiniz. Yeni görevin süresi aşağıdaki düğmeye bastığınızda başlar.</p><button id="next" class="primary">Görev '+s.pos+' / '+s.total+' · Yeni karşılaştırmayı aç →</button><p id="warning"></p>';
+  window.scrollTo(0,0);el('next').focus();
+  el('next').onclick=async()=>{
+   el('next').disabled=true;
+   try{render(await api('start',{pos:s.pos}))}
+   catch(e){el('warning').textContent=e.message;el('next').disabled=false}
+  };return
+ }
+ if(s.done){
+  document.body.className='';
+  panel.innerHTML='<div class="tag">TAMAMLANDI</div><h1>Teşekkürler!</h1><p>'+s.total+' değerlendirmeniz kaydedildi. Bu sekmeyi kapatabilirsiniz.</p>';return
+ }
+ document.body.className='active';
+ el('submit').textContent=s.pos===s.total?'Son yanıtı gönder ve bitir':'Görev '+s.pos+' yanıtını gönder';
+ cases[0]=s.case;el('cases').replaceChildren(new Option(s.case.id,'0'));
+ el('step').textContent='Görev '+s.pos+' / '+s.total;el('progress').max=s.total;el('progress').value=s.pos-1;
+ el('ratingTitle').textContent='Görev '+s.pos+' · Değerlendirme';
+ fields.forEach(k=>el(k).value=s.answer[k]||'');
+ const [col,n]=(s.answer.line||'A:').split(':');
+ el('column').value=col;el('number').value=n;
+ el('saveState').textContent=s.rev?'Taslak yüklendi':'';
+ el('warningForm').textContent='';full=false;draw();el('task').open=true;window.scrollTo(0,0);
+ if(!document.hidden)since=performance.now()
+}
+function save(final){
+ if(sending)return;
+ const answer=Object.fromEntries(fields.map(k=>[k,el(k).value]));
+ const col=el('column').value,n=Number(el('number').value);
+ answer.line=Number.isInteger(n)&&n>0&&n<=cases[0].lines['0AB'.indexOf(col)].length?col+':'+n:'';
+ if(final&&fields.some(k=>!answer[k].trim())){
+  el('warningForm').textContent='Üç seçimi yapın ve gerekçenizi yazın.';return
+ }
+ if(final&&!answer.line&&(el('number').value||el('number').validity.badInput)){
+  el('warningForm').textContent='Seçili sürümdeki bir satırı girin veya numarayı silin.';return
+ }
+ elapsed();
+ const id=++seq,pos=state.pos,visible_ms=Math.round(state.visible_ms);
+ sending=final;
+ if(final)form.querySelectorAll('button,select,input,textarea').forEach(x=>x.disabled=true);
+ const status=t=>{if(id===seq)el('saveState').textContent=el('warningForm').textContent=t};
+ status('Kaydediliyor…');
+ chain=chain.then(async()=>{
+  try{
+   if(!final&&id!==seq)return;
+   const r=await api(final?'submit':'draft',{answer,pos,rev:state.rev,visible_ms});
+   if(final){form.close();render(r)}
+   else{state.rev=r.rev;status(!answer.line&&el('number').value?'Geçersiz satır, diğer alanlar kaydedildi.':'Taslak kaydedildi')}
+  }catch(e){status(e.message)}
+  finally{if(final){sending=false;form.querySelectorAll('button,select,input,textarea').forEach(x=>x.disabled=false)}}
+ })
+}
+window.addEventListener('beforeunload',e=>{
+ if(sending||el('saveState').textContent==='Kaydediliyor…'){e.preventDefault();e.returnValue=true}
+});
+window.addEventListener('hashchange',()=>location.reload());
+form.oninput=()=>save(false);
+el('submit').onclick=()=>save(true);
+el('rate').onclick=()=>form.showModal();
+el('code').onclick=e=>{
+ const i=e.target.closest('i');if(!i||sending)return;
+ el('column').value='0AB'[i.closest('td').cellIndex];el('number').value=i.textContent;
+ el('code').querySelector('.selected')?.classList.remove('selected');i.classList.add('selected');
+ form.showModal();save(false)
+};
+api('load').then(render).catch(e=>panel.textContent=e.message);
+</script>

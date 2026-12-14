@@ -7,6 +7,7 @@ from typing import Literal, TypedDict
 from langchain_core.runnables import RunnableLambda
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field
+from code_context import excerpts, ranges
 
 TOOLS = {"get_callers": "symbol", "get_callees": "symbol",
          "get_function_source": "symbol", "get_changed_blocks": None,
@@ -68,11 +69,14 @@ class RoleState(TypedDict, total=False):
     decision: dict
 
 
-def run_role(review, issue, role, policy, *, allow_tools=True):
+def run_role(review, issue, role, policy, *, allow_tools=True, context=None):
     """Run an isolated graph. No routing state or other role transcript enters the policy."""
     budget = BUDGET if role == "investigator" and allow_tools else 0
     sources = {v: g.files[review.path] for v, g in review.graphs.items()}
     visible = {(v, review.path): [(1, len(s.splitlines()))] for v, s in sources.items()}
+    if context is not None:
+        sources = context
+        visible = {(v, review.path): ranges(text) for v, text in sources.items()}
     result = dict(role=role, budget=budget, trace=[], decision=None, error=None, steps=0)
     invoke = RunnableLambda(lambda context: policy(**context), name=role)
 
@@ -80,7 +84,8 @@ def run_role(review, issue, role, policy, *, allow_tools=True):
         result["steps"] += 1
         step = invoke.invoke(dict(role=role, issue=issue, path=review.path, sources=sources.copy(),
                                   tools=TOOLS.copy() if len(state["trace"]) < budget else {},
-                                  history=deepcopy(state["trace"])))
+                                  history=deepcopy(state["trace"]),
+                                  **({"numbered": True} if context is not None else {})))
         if not isinstance(step, dict):
             raise ValueError("Expected structured step")
         return {"step": step}
@@ -101,6 +106,11 @@ def run_role(review, issue, role, policy, *, allow_tools=True):
                      ms=round((perf_counter()-before)*1000, 3))
         if name == "get_function_source":
             visible.setdefault((version, output["path"]), []).append((output["start"], output["end"]))
+        if name == "get_changed_blocks":
+            for block in output:
+                for side, key in (("base", "before"), (version, "after")):
+                    start, end = block[key]
+                    visible[side, review.path].append((start+1, end))
         if name == "get_callees":
             event["unresolved"] = review.graphs[version].unknown.get(args["symbol"], [])
         result["trace"] = [*state["trace"], event]
@@ -127,9 +137,11 @@ def run_role(review, issue, role, policy, *, allow_tools=True):
     try:
         run = graph.compile().invoke({"trace":[]}, config={"recursion_limit":2*BUDGET+4})
         result["decision"] = run["decision"]
-    except (KeyError, TypeError, ValueError, TimeoutError, AttributeError, IndexError) as exc:
+    except (KeyError, TypeError, ValueError, OSError, AttributeError, IndexError) as exc:
         result["error"] = type(exc).__name__ + ": " + str(exc)[:180]
     result["ms"] = round((perf_counter()-started)*1000, 3)
+    if hasattr(policy, "usage"):
+        result["usage"] = policy.usage
     return result
 
 
@@ -167,12 +179,17 @@ def finalize(state):
                 final=selected["decision"], error=selected["error"])
 
 
-def build_graph(review, issue, policy):
+def build_graph(review, issue, policy, *, radius=None):
     graph = StateGraph(ReviewState)
+    context = None
+    if radius is not None:
+        context = excerpts({v:g.files[review.path] for v,g in review.graphs.items()},
+                           radius, expand=True)
 
     def role_node(key, role, allow_tools):
         def run(state):
-            return {key:run_role(review, issue, role, deepcopy(policy), allow_tools=allow_tools)}
+            return {key:run_role(review, issue, role, deepcopy(policy), allow_tools=allow_tools,
+                                 context=context)}
         return run
 
     graph.add_node("metrics_node", lambda state: {"metrics":review.get_quality_metrics()})
@@ -195,8 +212,8 @@ def build_graph(review, issue, policy):
     return graph.compile()
 
 
-def evaluate(review, issue, policy, experiment=False):
-    return build_graph(review, issue, policy).invoke(
+def evaluate(review, issue, policy, experiment=False, *, radius=None):
+    return build_graph(review, issue, policy, radius=radius).invoke(
         dict(experiment=experiment, investigator=None, no_tools=None))
 
 

@@ -73,6 +73,29 @@ body.focusMode #frame{flex:1;min-height:0;max-height:none}
 .k,.kd,.kn,.kc,.ow{color:#7935ab;font-weight:bold}.nf,.nc,.nb{color:#105fa1}.s,.s1,.s2,.sd,.sa,.si{color:#95610a}.c1,.cm{color:#617588;font-style:italic}
 footer{color:#53687b;font-size:13px;margin-top:12px}
 @media(max-width:890px){.key{display:none}#frame{max-height:65vh}main{padding-top:12px}header{gap:10px}header select{min-width:0}.controls{margin-top:10px}}
+#versions,#phoneHint{display:none}
+@media(max-width:890px){
+ #versions{display:flex;margin:8px 0;gap:4px}
+ #versions button{flex:1;min-height:42px;padding:6px 2px;font-weight:600}
+ #phoneHint{display:block;color:#425e71;margin:4px 0;font-size:14px}
+ #frame{max-width:100%;min-height:min(330px,50dvh);overflow:auto;overscroll-behavior-x:contain}
+ #frame table{min-width:100%;width:100%}
+ #frame[data-col="1"] tr:not(.gap)>:not(:nth-child(1)),
+ #frame[data-col="2"] tr:not(.gap)>:not(:nth-child(2)),
+ #frame[data-col="3"] tr:not(.gap)>:not(:nth-child(3)){display:none}
+ #frame .code{grid-template-columns:36px minmax(0,1fr);gap:7px}
+ #frame pre{min-width:0;overflow-wrap:anywhere}
+ #frame.straight table{table-layout:auto;width:max-content}
+ #frame.straight .code{grid-template-columns:36px max-content;overflow:visible}
+ #frame.straight pre{overflow:visible}
+ #frame td{font-size:14px;line-height:22px}
+ #frame .removed{margin-left:43px;max-width:calc(100vw - 90px)}
+ .tools,.item>*,#jump,.controls>*{min-width:0;max-width:100%}
+ .tabs button{padding:7px 8px}
+ body.focusMode main{padding:6px;height:100dvh}
+ body.focusMode .item,body.focusMode #phoneHint{display:none}
+ dialog{padding:16px}textarea,dialog select{min-width:0;width:100%;font-size:16px}
+}
 </style>
 <header>
   <div class="brand"><svg viewBox="0 0 26 26" fill="none" stroke="#85dcc1" stroke-width="2"><path d="M13 21V10H5V6M13 10H21V6"/><circle cx="5" cy="4" r="2.5"/><circle cx="21" cy="4" r="2.5"/><circle cx="13" cy="22" r="2.5"/></svg>Patch karşılaştırması <small>BLG625</small></div>
@@ -106,13 +129,17 @@ footer{color:#53687b;font-size:13px;margin-top:12px}
     <div class="tabs"><button id="changes" aria-pressed="true">Değişen bölümler</button><button id="full" aria-pressed="false">Tam dosya</button></div>
     <select aria-label="Değişikliğe git" id="jump"></select>
     <label class="detailLabel"><input id="detailMode" type="checkbox" checked> Farkları vurgula</label>
-    <label class="detailLabel"><input id="wrapMode" type="checkbox" checked> Satırları kaydır</label>
+    <label class="detailLabel"><input id="wrapMode" type="checkbox" checked> Uzun satırları böl</label>
     <button id="expand" aria-pressed="false">Tam ekran</button>
   </div>
   <div class="key"><span>Önceki kod</span><span class="new">Eklenen veya değişen kod</span></div>
 </section>
 <div id="pan" hidden tabindex="0" aria-label="Üç sütunu birlikte yatay kaydır"><div></div></div>
-<div id="frame" tabindex="0" aria-label="Kod karşılaştırması">
+<div id="versions" role="group" aria-label="Gösterilen sürüm">
+ <button aria-pressed="true">Başlangıç</button><button aria-pressed="false">Patch A</button><button aria-pressed="false">Patch B</button>
+</div>
+<div id="phoneHint"></div>
+<div id="frame" data-col="1" tabindex="0" aria-label="Kod karşılaştırması">
 <table><thead><tr><th>Başlangıç sürümü</th><th><b>A</b> Birinci patch</th><th><b>B</b> İkinci patch</th></tr></thead><tbody id="code"></tbody></table>
 </div>
 <footer>İki adayı başlangıç sürümüyle karşılaştırın. Hangi çözüm daha kolay anlaşılır ve değiştirilir? Gerekçenize isterseniz satır numarası ekleyin. İki çözüm denk olabilir.</footer>
@@ -258,6 +285,19 @@ function emphasize(row,r){
 }
 el('detailMode').onchange=e=>el('frame').classList.toggle('plain',!e.target.checked);
 const pan=el('pan'),frameBox=el('frame');
+const phone=matchMedia('(max-width:890px)');
+const versionButtons=[...el('versions').children];
+function switchVersion(index){
+ const top=frameBox.getBoundingClientRect().top+44;
+ const anchor=[...el('code').rows].find(row=>row.getBoundingClientRect().bottom>top);
+ const before=anchor?.getBoundingClientRect().top;
+ frameBox.dataset.col=String(index+1);
+ versionButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(index===i)));
+ frameBox.scrollLeft=0;
+ if(anchor)frameBox.scrollTop+=anchor.getBoundingClientRect().top-before;
+}
+versionButtons.forEach((button,i)=>button.onclick=()=>switchVersion(i));
+phone.addEventListener('change',sizePan);
 let wide=[];
 function syncPan(){
  for(const pre of wide)pre.scrollLeft=pan.scrollLeft
@@ -266,6 +306,13 @@ function sizePan(){
  const straight=!el('wrapMode').checked;
  frameBox.classList.toggle('straight',straight);
  wide=[];let max=0;
+ for(const cell of frameBox.querySelectorAll('.gap td'))cell.colSpan=phone.matches?1:3;
+ if(phone.matches){
+  pan.hidden=true;
+  el('phoneHint').textContent=straight?'Uzun satırları kodun üzerinde sağa sola kaydırın.':'Tek satırda görmek için “Uzun satırları böl” seçeneğini kapatın.';
+  if(straight && frameBox.scrollWidth<=frameBox.clientWidth)el('phoneHint').textContent='Sürümleri karşılaştırmak için sekmelere dokunun.';
+  return
+ }
  for(const pre of frameBox.querySelectorAll('pre')){
   if(!straight){pre.scrollLeft=0;continue}
   const extra=pre.scrollWidth-pre.clientWidth;

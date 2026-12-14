@@ -4,6 +4,24 @@ Aynı görevi çözen iki ajan yamasından hangisi bakım açısından tercih ed
 
 **[Beş pilotu tarayıcıda aç](results/pilot.html)** · [Deney planı](docs/yama_secimi_plani.md) · [Ders yönergesi](docs/yonerge.pdf) · [Okuma notları](docs/literature_review.md)
 
+[Hakem modeli, istemler ve tahmini deney bütçesi](docs/model_butcesi.md)
+
+## Birden fazla modelle pilot
+
+`src/model_pilot.py` iki istemi, seçilen bağlam genişliklerini ve modelleri aynı beş pilot üzerinde ayrı ayrı çalıştırır. Varsayılan komut tamamen çevrimdışıdır. Örnek yanıtlar her iki model etiketi için de aynı kuralla üretilir ve kalite ölçümünde kullanılmaz.
+
+```powershell
+.\.venv\Scripts\python.exe -B -X utf8 src/model_pilot.py --radius 15 30
+```
+
+Gerçek pilot için araç çağrılarını destekleyen yerel vLLM sunucusu veya SSH tüneli gerekir. Her `--model` için sunucunun döndürdüğü model adını, yüklediğin ağırlıkların gerçek revizyonunu ve yerel portu gir. Revizyon kullanıcı beyanıdır. Örnek komut ortam değişkenlerinin ayarlandığını varsayar. Tek GPU varsa her modeli sırayla ayrı komutlarda çalıştırabilirsin.
+
+```powershell
+.\.venv\Scripts\python.exe -B -X utf8 src/model_pilot.py --live --pilot P01 --radius 15 --model devstral-small-2 $env:DEVSTRAL_REV 8000 --model gpt-oss-20b $env:OSS_REV 8001
+```
+
+Sunucu kimlik doğrulaması için isteğe bağlı `VLLM_API_KEY` kullanılır. Gerçek mod yalnızca açıkça `--live` verildiğinde kodu yerel porta iletir. `--repeats 3` ile tohumlar 625, 626 ve 627 olur. Sıcaklık 0, çıktı sınırı 2048 tokendır. Her model, istem, pencere ve tekrar ayrı bir `results/raw/workflow/<zaman>/` dizinine yazılır. Eşleştirme için görev kimliği ve `input_sha256` kullanılır. `usage` sunucunun bildirdiği token sayılarını tutar. GPU maliyeti ayrıca kiralama süresiyle hesaplanır.
+
 ## Çevrimdışı ajan deneyi
 
 `src/experiment.py` beş pilotu doğrulanmış yerel kaynaklardan çalıştırır. Model servisine bağlanmaz ve insan yanıtlarını okumaz. Python ortamı, benchmark önbelleği, temel kaynaklar ve pilotların commit arşivleri hazır olmalıdır. Eksik dosyada otomatik indirme yapılmaz.

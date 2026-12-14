@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BLG625 · GPU kiralama hesabı</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui;color:#18334a;background:#f1f5f7;margin:0 auto;max-width:950px;padding:4vw}h1{line-height:1.15}section,form{background:white;border:1px solid #d3e0e6;border-radius:15px;padding:20px;margin:18px 0}form,.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}input,select{width:100%;padding:9px;border:1px solid #93aebd;border-radius:6px;font:inherit;color:inherit;background:white}label,small{font-size:14px}strong{display:block;font-size:26px;color:#086557}a{color:#096554}button{border:none;background:#126957;color:white;border-radius:8px;padding:10px;font:inherit;cursor:pointer}p{margin:10px 0}summary{cursor:pointer;font-weight:bold}
+</style>
+<header>BLG625 &nbsp; / &nbsp; 14 Aralık 2026</header>
+<h1>GPU kiralama maliyeti</h1>
+<p>5 pilot ve 50 ana görev için 1.485 istek, yaklaşık 77,81 milyon girdi ve 924 bin çıktı tokenı. Süreler örnek varsayımlara dayanır. GPU seçimi yalnızca saatlik fiyatı değiştirir. Her kartın hızını kendi ölçümünle gir.</p>
+<form id="calc">
+<label>Tek GPU · USD/saat<select name="rate">
+<option value="2.89">Runpod H100 PCIe · 2,89</option>
+<option value="2.09">Runpod A100 PCIe · 2,09</option>
+<option value="4.39">Runpod H100 SXM · 4,39</option>
+<option value="5.29">Runpod H200 · 5,29</option>
+<option value="3.29">Lambda H100 PCIe · 3,29</option>
+</select></label>
+<label>Girdi tokenı/sn<input required type="number" min="1" name="readRate" value="10000"></label>
+<label>Çıktı tokenı/sn<input required type="number" min="1" name="writeRate" value="200"></label>
+<label>Atlanan girdi (%)<input required type="number" min="0" max="100" name="skip" value="0"></label>
+<label>Kurulum ve bekleme (dk)<input required type="number" min="0" name="minutes" value="30"></label>
+<label>Ek giderler (USD)<input required type="number" min="0" step="0.01" name="extra" value="0"></label>
+<label>Deney kapsamı<select name="scope"><option value="all">Pilot + ana</option><option value="main">Yalnızca ana</option><option value="pilot">Yalnızca pilot</option></select></label>
+<button type="reset">Varsayılanlara dön</button>
+</form>
+<section aria-live="polite" id="result"></section>
+<details open><summary>Ölçüm ve model seçimi</summary>
+<p><b>Güncel pilot önerisi</b> · <a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-FP8">Nemotron 3 Nano FP8</a> için son eğitim kesimi 28 Kasım 2025. Seçilen 55 görev Mart–Mayıs 2026 tarihli. Nano için 256K üzerindeki bağlamı ayrıca etkinleştir ve belleği ölç.</p>
+<p>Ek karşılaştırma için <a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4">Nemotron 3.5 Lightning NVFP4</a> düşünülebilir. Mayıs 2026 eğitim kesimi görev tarihleriyle örtüşüyor. Model kartında A100 ve H100 için 1 milyon token bağlam belirtiliyor. H100 üzerinde W4A16 kullanılır. <a href="https://huggingface.co/Qwen/Qwen3.5-35B-A3B-FP8">Qwen3.5-35B-A3B FP8</a> için 262.144 üstünde bağlam genişletme gerekir. Bazı patch üreticileri Qwen ailesinde olduğundan bunu ek karşılaştırma olarak tut.</p>
+<p>Hızlar sunucunun ilgili aşamadaki toplam hızlarıdır. Girdi işleme ve üretim süreleri toplanır. Önbellek kazancı ölçülen hıza dahilse atlanan girdiyi sıfır bırak. Uzun girdilerin hızını ayrıca ölç. Eşzamanlı istekler, araç gecikmeleri, yeniden denemeler ve akıl yürütme tokenları süreyi değiştirebilir.</p>
+<p>Kaynak sayımı o200k_base tahminidir. Kiralamadan önce modelin tokenizer’ıyla kontrol et. En uzun S49 yaklaşık 441 bin token. Beş pilotun en uzunu yaklaşık 71 bin. Pilotlara ek olarak S49 uzunluğunda bir deneme yap ve araç çağrısı ile JSON doğrulamasını kontrol et.</p>
+<p>Fiyat kaynakları · <a href="https://www.runpod.io/pricing">Runpod</a> · <a href="https://lambda.ai/instances">Lambda</a> · <a href="https://developers.openai.com/api/docs/models/gpt-6-luna">Luna</a>. Depolama ve vergi için ek gider gir. Bu sayfa çevrimdışı hesaplar.</p></details>
+<script>
+const form=document.querySelector('form'), result=document.querySelector('#result');
+const fmt=n=>n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
+function update(){
+ if(!form.checkValidity()){result.textContent='Alanları geçerli değerlerle doldur.';return}
+ const {rate,scope,readRate,writeRate,minutes,skip,extra}=Object.fromEntries(new FormData(form));
+ const [input,output,api]={all:[77808175,924000,11.0822],main:[73782708,840000,10.6377],pilot:[4025467,84000,0.4445]}[scope];
+ const hours=minutes/60+(input*(1-skip/100)/readRate+output/writeRate)/3600;
+ const cost=hours*rate+Number(extra);
+ result.innerHTML='<div class="stats"><div>Kiralama süresi<strong>'+fmt(hours)+' saat</strong></div><div>Toplam tahmin<strong>$'+fmt(cost)+'</strong></div><div>Luna bütçesiyle alınabilen süre<strong>'+fmt(Math.max(0,(api-extra)/rate))+' saat</strong></div></div><p>Luna tahmini $'+fmt(api)+'. GPU maliyeti '+(Math.abs(cost-api)<0.005?'aynı.':'$'+fmt(Math.abs(cost-api))+(cost>api?' daha yüksek.':' daha düşük.'))+'</p>';
+}
+form.oninput=update;
+form.onreset=()=>setTimeout(update,0);
+form.onsubmit=e=>e.preventDefault();
+update();
+</script>
+</html>

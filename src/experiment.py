@@ -1,4 +1,4 @@
-"""Run offline smoke tests on blinded pilot inputs only."""
+"""Shared blinded pilot runner. The standalone CLI always uses the offline policy."""
 import argparse
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -31,7 +31,9 @@ def random_routes(records, seed=625, draws=1000):
                               for r in records})
 
 
-def run(pilot=None, experiment=False):
+def run(pilot=None, experiment=False, *, policy_factory=OfflinePolicy, radius=None,
+        model="offline-v1", prompt=None, simulated=True, repeat=1, revision=None,
+        generation=None):
     token = CACHE_ONLY.set(True)
     try:
         pairs = json.loads(MANIFEST.read_text(encoding="utf8"))["matches"]
@@ -47,7 +49,10 @@ def run(pilot=None, experiment=False):
             for p in pairs:
                 started = perf_counter()
                 task = tasks[p["task"]]
-                row = dict(id=p["id"], run=stamp, policy="offline-v1", simulated=True,
+                row = dict(id=p["id"], run=stamp, policy=model, simulated=simulated,
+                           prompt=prompt, radius=radius, repeat=repeat, revision=revision,
+                           generation=generation,
+                           context="full" if radius is None else "ast-v1",
                            mode="experiment" if experiment else "selective",
                            path=p["path"], commit=p["base_commit"], api_calls=0, tokens=0, usd=0)
                 try:
@@ -60,8 +65,16 @@ def run(pilot=None, experiment=False):
                     row["warnings"] = sorted({f"{w.filename}:{w.lineno} {w.message}" for w in caught})
                     row["index_ms"] = round((perf_counter()-started)*1000,3)
                     row["skipped_files"] = {k:g.skipped for k,g in review.graphs.items()}
+                    if not simulated:
+                        row.update(api_calls=None,tokens=None,usd=None)
                     with tracing_context(enabled=False):
-                        row.update(evaluate(review,issue,OfflinePolicy(),experiment))
+                        row.update(evaluate(review,issue,policy_factory(),experiment,radius=radius))
+                    usage = [u for k in ("reviewer","investigator","no_tools")
+                             for u in (row.get(k) or {}).get("usage",[])]
+                    if not simulated:
+                        row["api_calls"] = len(usage)
+                        if usage and all(usage):
+                            row["tokens"] = sum(u["total_tokens"] for u in usage)
                     row["role_errors"] = {key:row[key]["error"]
                                           for key in ("reviewer","investigator","no_tools")
                                           if row[key] and row[key]["error"]}
@@ -78,8 +91,8 @@ def run(pilot=None, experiment=False):
         if experiment and not failures:
             with (folder/"m5.jsonl").open("x",encoding="utf8") as out:
                 for n, sample in enumerate(random_routes(records),1):
-                    append_record(out,dict(draw=n,seed=625,simulated=True,**sample))
-        print("Offline · 0 API calls ·", folder.relative_to(ROOT))
+                    append_record(out,dict(draw=n,seed=625,simulated=simulated,**sample))
+        print(model, prompt, radius, "simulated" if simulated else "live", folder.relative_to(ROOT))
         if failures:
             raise SystemExit("Failed pilot(s): "+", ".join(failures))
         return folder

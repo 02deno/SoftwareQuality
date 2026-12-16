@@ -1,0 +1,17 @@
+{
+  "devstral": {
+    "repo": "mistralai/Devstral-Small-2-24B-Instruct-2512",
+    "revision": "f2ca762c466d28ab948b7205492ceb3914e73f8a",
+    "precision": "FP8"
+  },
+  "gpt-oss": {
+    "repo": "openai/gpt-oss-20b",
+    "revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+    "precision": "MXFP4"
+  },
+  "llama": {
+    "repo": "RedHatAI/Llama-3.3-70B-Instruct-quantized.w4a16",
+    "revision": "c862528b57a16c7bf5bfa2c3b04a6134bb901bb5",
+    "precision": "W4A16"
+  }
+}

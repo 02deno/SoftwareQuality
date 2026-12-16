@@ -9,6 +9,7 @@ from langchain_core.messages import AIMessage
 
 from chat_policy import ChatPolicy, PROMPTS
 from experiment import run
+from model_files import PROFILES, served_name
 
 
 @dataclass(frozen=True)
@@ -68,14 +69,30 @@ class LocalChat:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", nargs=3, action="append", metavar=("NAME","REVISION","PORT"))
+    parser.add_argument("--profile", choices=PROFILES, action="append")
+    parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--pilot", choices=[f"P{i:02}" for i in range(1,6)])
     parser.add_argument("--radius", type=int, nargs="+", default=[15], choices=[15,30])
     parser.add_argument("--repeats", type=int, default=1, choices=[1,2,3])
     args = parser.parse_args()
-    if args.live and not args.model:
-        parser.error("Provide --model NAME REVISION PORT for live pilots")
-    models = args.model or [("devstral-small-2","mock",8000),("gpt-oss-20b","mock",8001)]
+    if args.live and not (args.model or args.profile):
+        parser.error("Select a pinned --profile or provide --model NAME REVISION PORT")
+    models = list(args.model or [])
+    for i,key in enumerate(args.profile or []):
+        models.append((served_name(key), PROFILES[key]["revision"], args.port+i))
+    if not models:
+        models = [(key,"mock",8000+i) for i,key in enumerate(PROFILES)]
+    if args.live:
+        for name, _, port in models:
+            headers = {}
+            if os.getenv("VLLM_API_KEY"):
+                headers["Authorization"] = "Bearer "+os.environ["VLLM_API_KEY"]
+            req = Request(f"http://127.0.0.1:{int(port)}/v1/models", headers=headers)
+            with urlopen(req,timeout=15) as response:
+                served = json.load(response)["data"]
+            if not any(m["id"]==name for m in served):
+                parser.error(f"Missing {name} on port {port}")
     failed = []
     for name, revision, port in models:
         for radius in args.radius:

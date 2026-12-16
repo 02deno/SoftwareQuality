@@ -8,6 +8,8 @@ Aynı görevi çözen iki ajan yamasından hangisi bakım açısından tercih ed
 
 ## Birden fazla modelle pilot
 
+[Üç sabit model, tokenizer ölçümleri, Runpod kurulumu ve pilot komutları](docs/gpu_pilotu.md)
+
 `src/model_pilot.py` iki istemi, seçilen bağlam genişliklerini ve modelleri aynı beş pilot üzerinde ayrı ayrı çalıştırır. Varsayılan komut tamamen çevrimdışıdır. Örnek yanıtlar her iki model etiketi için de aynı kuralla üretilir ve kalite ölçümünde kullanılmaz.
 
 ```powershell

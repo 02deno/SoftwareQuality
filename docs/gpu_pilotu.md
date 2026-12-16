@@ -1,5 +1,11 @@
 # BLG625 · Üç modelle GPU pilotu
 
+## 17 Aralık güncellemesi
+
+Devstral için P01 üzerinde ilk gerçek teknik deneme tamamlandı. Ön denemelerde serbest JSON, araç adı ve alıntı hataları görüldü. Son sürüm `visible-lines-v1` ile araçsız rolde JSON şeması, araçlı rolde zorunlu işlev seçimi ve son karar için `submit_decision` kullanıldı. Bu işlev bir depo aracı olarak sayılmaz. Model sürümü, dosya yolunu ve görünen satır numarasını seçer. Uygulama metni bu konumdan alır ve özgün kodla doğrular. Bu kontrol satırın gerekçeyi desteklediğini kanıtlamaz. İlk denemeleri karşılaştırmalı sonuçlara katma.
+
+P01, ±15, tohum 625 için tanım isteminde 5 istek ve 37.775 token, kanıt isteminde 4 istek ve 26.067 token kaydedildi. Süreler sırasıyla 25,46 ve 27,60 saniye. Teknik deneme sırasında aynı örnekle istem geliştirildi. Bu sayılar ana deneyin başarı veya maliyet tahmini olarak kullanılmamalıdır. Aşağıdaki çevrimdışı token ölçümleri yeni yanıt şemasından önce yapılmıştır.
+
 14 Aralık 2026. [Sabit sürümler](../configs/models.json) Mart 2026 öncesinde yayımlandı. Bu seçim eski repo kodunun eğitimde bulunma ihtimalini ortadan kaldırmaz.
 
 | Profil | Ağırlık | Seçilen revizyon tarihi | İlk deneme kartı |

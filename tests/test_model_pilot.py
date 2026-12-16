@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"src"))
-from model_pilot import LocalChat
+from model_pilot import LocalChat, attach_quotes, visible_lines, pointer_schema
 from chat_policy import ChatPolicy
 from code_context import excerpts
 from repository import Review
@@ -14,6 +14,20 @@ from workflow import evaluate
 
 
 class ContextPilotTests(unittest.TestCase):
+    def test_only_exact_visible_locations_are_allowed(self):
+        data = dict(path="p.py",sources={"A":"4 pass\n5  ","B":"7 return 1"},
+                    observations=[dict(tool="get_function_source",version="B",
+                                       result=dict(path="q.py",start=10,code="def f():\n    pass"))])
+        lines = visible_lines(data)
+        options = pointer_schema(lines)["properties"]["evidence"]["items"]["anyOf"]
+        self.assertEqual([o["properties"]["line"]["enum"] for o in options],[[4],[7],[10,11]])
+        def resolve(n):
+            return json.loads(attach_quotes(json.dumps(dict(evidence=[
+                dict(version="B",path="q.py",line=n)])),lines))
+        self.assertEqual(resolve(11)["evidence"][0]["quote"],"    pass")
+        with self.assertRaises(ValueError):
+            resolve(7)
+
     def test_hidden_evidence_and_tool_access(self):
         base = "def hidden():\n    return 7\n" + "\n"*40 + "def g():\n    return 0"
         texts = [base, base[:-1]+"1", base[:-1]+"2"]

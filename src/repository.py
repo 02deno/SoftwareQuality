@@ -18,7 +18,11 @@ def snapshot(pair):
     archive = CACHE / (rev + ".zip")
     if not archive.exists():
         CACHE.mkdir(parents=True, exist_ok=True)
-        archive.write_bytes(download(f"https://codeload.github.com/{repo}/zip/{rev}", 80_000_000))
+        limit = 350_000_000 if repo == "dagster-io/dagster" else 80_000_000
+        data = download(f"https://codeload.github.com/{repo}/zip/{rev}", limit)
+        tmp = archive.with_suffix(".zip.part")
+        tmp.write_bytes(data)
+        tmp.replace(archive)
     files = {}
     with ZipFile(archive) as z:
         for item in z.infolist():

@@ -51,7 +51,7 @@ def run(pilot=None, experiment=False, *, policy_factory=OfflinePolicy, radius=No
                 task = tasks[p["task"]]
                 row = dict(id=p["id"], run=stamp, policy=model, simulated=simulated,
                            prompt=prompt, radius=radius, repeat=repeat, revision=revision,
-                           generation=generation,
+                           generation=generation, response_protocol="visible-lines-v1" if not simulated else "simulation",
                            context="full" if radius is None else "ast-v1",
                            mode="experiment" if experiment else "selective",
                            path=p["path"], commit=p["base_commit"], api_calls=0, tokens=0, usd=0)

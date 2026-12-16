@@ -74,8 +74,9 @@ class ChatPolicy:
         model = self.model
         if tools:
             model = model.bind_tools([tool_schema(k,v) for k,v in tools.items()])
+        self.usage.append(None)
         response = model.invoke(messages)
-        self.usage.append(getattr(response, "usage_metadata", None))
+        self.usage[-1] = getattr(response, "usage_metadata", None)
         if response.invalid_tool_calls or len(response.tool_calls)>1:
             raise ValueError("Expected one valid tool call or a decision")
         if response.tool_calls:

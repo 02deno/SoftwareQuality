@@ -179,10 +179,11 @@ def finalize(state):
                 final=selected["decision"], error=selected["error"])
 
 
-def build_graph(review, issue, policy, *, radius=None):
+def build_graph(review, issue, policy, *, radius=None, context=None):
     graph = StateGraph(ReviewState)
-    context = None
     if radius is not None:
+        if context is not None:
+            raise ValueError("Supply radius or prepared context")
         context = excerpts({v:g.files[review.path] for v,g in review.graphs.items()},
                            radius, expand=True)
 
@@ -212,8 +213,8 @@ def build_graph(review, issue, policy, *, radius=None):
     return graph.compile()
 
 
-def evaluate(review, issue, policy, experiment=False, *, radius=None):
-    return build_graph(review, issue, policy, radius=radius).invoke(
+def evaluate(review, issue, policy, experiment=False, *, radius=None, context=None):
+    return build_graph(review, issue, policy, radius=radius, context=context).invoke(
         dict(experiment=experiment, investigator=None, no_tools=None))
 
 

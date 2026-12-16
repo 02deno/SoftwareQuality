@@ -1,0 +1,9 @@
+{
+  "version": "main-v1",
+  "radius": 15,
+  "temperature": 0.2,
+  "seeds": [625,626,627],
+  "prompts": ["definitions","evidence"],
+  "m5_draws": 1000,
+  "bootstrap": 10000
+}

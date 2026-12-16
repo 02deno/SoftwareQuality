@@ -4,7 +4,7 @@
 
 Devstral için P01 üzerinde ilk gerçek teknik deneme tamamlandı. Ön denemelerde serbest JSON, araç adı ve alıntı hataları görüldü. Son sürüm `visible-lines-v1` ile araçsız rolde JSON şeması, araçlı rolde zorunlu işlev seçimi ve son karar için `submit_decision` kullanıldı. Bu işlev bir depo aracı olarak sayılmaz. Model sürümü, dosya yolunu ve görünen satır numarasını seçer. Uygulama metni bu konumdan alır ve özgün kodla doğrular. Bu kontrol satırın gerekçeyi desteklediğini kanıtlamaz. İlk denemeleri karşılaştırmalı sonuçlara katma.
 
-P01, ±15, tohum 625 için tanım isteminde 5 istek ve 37.775 token, kanıt isteminde 4 istek ve 26.067 token kaydedildi. Süreler sırasıyla 25,46 ve 27,60 saniye. Teknik deneme sırasında aynı örnekle istem geliştirildi. Bu sayılar ana deneyin başarı veya maliyet tahmini olarak kullanılmamalıdır. Aşağıdaki çevrimdışı token ölçümleri yeni yanıt şemasından önce yapılmıştır.
+P01, ±15, tohum 625 için tanım isteminde 5 istek ve 37.775 token, kanıt isteminde 4 istek ve 26.067 token kaydedildi. Süreler sırasıyla 25,46 ve 27,60 saniye. Teknik deneme sırasında aynı örnekle istem geliştirildi. Bu sayılar ana deneyin başarı veya maliyet tahmini olarak kullanılmamalıdır. Aşağıdaki ölçümler güncel yanıt şemasını kullanır.
 
 14 Aralık 2026. [Sabit sürümler](../configs/models.json) Mart 2026 öncesinde yayımlandı. Bu seçim eski repo kodunun eğitimde bulunma ihtimalini ortadan kaldırmaz.
 
@@ -14,19 +14,19 @@ P01, ±15, tohum 625 için tanım isteminde 5 istek ve 37.775 token, kanıt iste
 | gpt-oss | [GPT-OSS 20B MXFP4](https://huggingface.co/openai/gpt-oss-20b/tree/6cee5e81ee83917806bbde320786a8fb61efebee) | 26 Ağustos 2025 | H100 80 GB |
 | llama | [Llama 3.3 70B W4A16, Red Hat](https://huggingface.co/RedHatAI/Llama-3.3-70B-Instruct-quantized.w4a16/tree/c862528b57a16c7bf5bfa2c3b04a6134bb901bb5) | 22 Eylül 2025 | H100 80 GB |
 
-Kartlar deneme hedefidir. Bellek ve hız henüz ölçülmedi. Süre kıyaslanacaksa üç modeli de aynı kartta sırayla çalıştır. Llama için Meta lisansını ve kullanım koşullarını incele.
+Tablodaki kartlar ilk planı gösterir. Gerçek pilot için tek bir RTX PRO 6000 Blackwell Server Edition 96 GB seçildi. Llama için Meta lisansını ve kullanım koşullarını incele.
 
 ## İlk istek ölçümleri
 
-Her hücre ortalama / maksimum token sayısını gösterir. 55 görev × 2 istem × 2 rol × 2 pencere × 3 profil ile 1.320 girdi yerelde işlendi. Her profilin kendi tokenizer.json ve sohbet şablonu kullanıldı. Investigator'a beş araç tanımı eklendi.
+Her hücre ortalama / maksimum token sayısını gösterir. 55 görev × 2 istem × 2 rol × 2 pencere × 3 profil ile 1.320 girdi yerelde işlendi. Her profilin kendi tokenizer.json ve sohbet şablonu kullanıldı. Investigator’a beş araç ve satır seçimini sınırlayan submit_decision tanımı eklendi.
 
 | Model | AST ±15 Reviewer | AST ±15 Investigator | AST ±30 Reviewer | AST ±30 Investigator |
 |---|---:|---:|---:|---:|
-| Devstral | 6.504 / 18.702 | 6.966 / 19.164 | 8.203 / 24.092 | 8.665 / 24.554 |
-| GPT-OSS | 5.571 / 15.489 | 5.802 / 15.720 | 6.977 / 19.929 | 7.208 / 20.160 |
-| Llama | 5.494 / 15.321 | 6.193 / 16.020 | 6.886 / 19.737 | 7.585 / 20.436 |
+| Devstral | 6.292 / 18.490 | 8.964 / 25.330 | 7.991 / 23.880 | 11.212 / 32.518 |
+| GPT-OSS | 5.360 / 15.278 | 5.643 / 15.561 | 6.766 / 19.718 | 7.049 / 20.001 |
+| Llama | 5.283 / 15.110 | 8.093 / 21.330 | 6.675 / 19.526 | 9.943 / 27.210 |
 
-Tüm maksimumlar S32'de. 32.768 bağlam ve 2.048 çıktı ile en az 6.166 token kalır. Araç geçmişi büyüdüğünde bu pay aşılabilir. vLLM'in Harmony veya Mistral biçimlendirmesi de sayıları değiştirebilir. Canlı kullanımda sunucunun döndürdüğü sayıları esas al. Bağlam hatalarını kaydet, eksik yanıtları denklik olarak sayma.
+Tüm maksimumlar S32'de. 32.768 bağlam ve 2.048 çıktı payıyla ±15 için en az 5.390 token kalır. ±30 için Devstral S32 üst sınırı 1.798 token aşar. Araç geçmişi büyüdüğünde bu pay aşılabilir. vLLM'in Harmony veya Mistral biçimlendirmesi de sayıları değiştirebilir. Canlı kullanımda sunucunun döndürdüğü sayıları esas al. Bağlam hatalarını kaydet, eksik yanıtları denklik olarak sayma.
 
 Yerel önbellek hazırken ölçümü Windows'ta tekrarlamak için
 
@@ -36,7 +36,7 @@ Yerel önbellek hazırken ölçümü Windows'ta tekrarlamak için
 .\.venv\Scripts\python.exe src/token_audit.py
 ```
 
-Sonuçlar `results/raw/token-audit.json` altında. İkinci komut yalnızca model yapılandırmalarını ve tokenizer dosyalarını indirir.
+Sonuçlar `results/raw/token-audit-visible-v1.json` altında. İkinci komut yalnızca model yapılandırmalarını ve tokenizer dosyalarını indirir.
 
 ## GPU kiralandıktan sonra
 

@@ -1,5 +1,6 @@
 """Run on the rented Linux host. Default prints the command, without installing anything."""
 import argparse
+import os
 from pathlib import Path
 import shlex
 import shutil
@@ -21,7 +22,8 @@ def command(key, port):
             "--host","127.0.0.1","--port",str(port),"--max-model-len","32768",
             "--max-num-seqs","1","--gpu-memory-utilization","0.90",
             "--generation-config","vllm","--enable-auto-tool-choice",
-            "--tool-call-parser",PARSERS[key]]
+            "--tool-call-parser",PARSERS[key]] + (
+                ["--attention-backend","TRITON_ATTN"] if key=="gpt-oss" else [])
 
 
 def main():
@@ -46,7 +48,9 @@ def main():
     subprocess.run(["uv","pip","install","--python",python,"vllm=="+VERSION,
                     "--torch-backend=auto"],check=True)
     cmd[0] = str(env/"bin/vllm")
-    subprocess.run(cmd,check=True)
+    process_env = os.environ.copy()
+    process_env["PATH"] = str(env/"bin")+os.pathsep+process_env.get("PATH","")
+    subprocess.run(cmd,check=True,env=process_env)
 
 
 if __name__ == "__main__":

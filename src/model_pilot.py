@@ -95,6 +95,11 @@ class LocalChat:
                         return AIMessage(content=json.dumps(dict(choice="Denk", clarity=0,
                             change=0, reason="Synthetic test only", evidence=[evidence])))
             raise ValueError("No visible lines")
+        body,lines = self.request_body(messages)
+        return self.send(body,lines)
+
+    def request_body(self, messages):
+        """Build exactly the same payload for local token audits and live requests."""
         body = dict(model=self.name, **self.settings(),
                     messages=[dict(role="system" if m.type=="system" else "user",
                                    content=m.content) for m in messages])
@@ -116,6 +121,9 @@ class LocalChat:
         else:
             body["response_format"] = dict(type="json_schema",
                 json_schema=dict(name="decision",strict=True,schema=schema))
+        return body,lines
+
+    def send(self, body, lines):
         headers = {"Content-Type":"application/json"}
         if os.getenv("VLLM_API_KEY"):
             headers["Authorization"] = "Bearer "+os.environ["VLLM_API_KEY"]

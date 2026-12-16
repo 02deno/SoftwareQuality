@@ -9,6 +9,7 @@ from benchmark import CACHE_ONLY, load_benchmark
 from chat_policy import ChatPolicy, PROMPTS, tool_schema
 from code_context import excerpts
 from model_files import folder, PROFILES, ROOT
+from model_pilot import LocalChat
 from prompts import issue_for
 from report import MANIFEST, replay
 from workflow import TOOLS
@@ -57,9 +58,12 @@ def audit():
                 for role in ("reviewer","investigator"):
                     system,user = ChatPolicy(None,prompt).messages(role=role,issue=issue_for(pair,task),
                         path=pair["path"],sources=context,history=[],numbered=True)
-                    messages = [dict(role="system",content=system.content),dict(role="user",content=user.content)]
+                    client = LocalChat("audit",0,625,False)
+                    if role=="investigator":
+                        client = client.bind_tools(SCHEMAS)
+                    body,_ = client.request_body([system,user])
                     for key,count in counters.items():
-                        n = count(messages, SCHEMAS if role=="investigator" else None)
+                        n = count(body["messages"], body.get("tools"))
                         rows.append(dict(model=key,id=pair["id"],radius=radius,prompt=prompt,role=role,tokens=n))
     for model in counters:
         for r in (15,30):
@@ -70,7 +74,7 @@ def audit():
                 group = [x for x in subset if x["role"]==role]
                 peak = max(group,key=lambda x:x["tokens"])
                 print(model,r,role,round(mean(x["tokens"] for x in group)),peak["tokens"],peak["id"])
-    target = ROOT/"results/raw/token-audit.json"
+    target = ROOT/"results/raw/token-audit-visible-v1.json"
     target.parent.mkdir(exist_ok=True, parents=True)
     target.write_text(json.dumps(dict(profiles=PROFILES,rows=rows),indent=2),encoding="utf8")
 

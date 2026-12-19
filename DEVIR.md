@@ -215,19 +215,39 @@ Hız kontrolü P01/P02 üzerinde 1→8 ve 4→1 sıralarında çevrimdışı ça
 
 ### Yeni oturum · Yerel doğrulama
 
-İlk oturum kontrolünde `DEVIR.md`, ana deney protokolü, GPU rehberi ve gerçek pilot CSV'si okundu. Proje testleri `.venv` ile yeniden çalıştırıldı: 60/60 geçti. GPU çağrısı veya ücretli koşu yapılmadı; insan tercihleri açılmadı. Var olan staged değişiklikler ve `site/` çalışma kopyası korunuyor, commit yapılmadı.
+İlk oturum kontrolünde `DEVIR.md`, ana deney protokolü, GPU rehberi ve gerçek pilot CSV'si okundu. Proje testleri `.venv` ile yeniden çalıştırıldı: 60/60 geçti. Başlangıçta var olan staged değişikliklere ve `site/` çalışma kopyasına dokunulmadı; bu oturum commit oluşturmadı. Son kontrolde HEAD `43e7733 add parallelism`; önceki staged değişiklikler bu commit'te. Bu oturumda `DEVIR.md` ve `docs/ana_deney.md` değiştirildi; `site/` untracked ve korunuyor.
 
-Sonraki GPU oturumu için hedef L40S 48 GB: önce Devstral uyumluluğu, ardından yalnız P01/P02 üzerinde 1→4 canlı hız ölçümü. Bu, ana deney izni değildir. Panel fiyatı önceden kontrol edilmeli; gerçek süre ve ücret kaydedilmeli. GPT-OSS citation-v2 4.096 denemesi aynı kiralama içinde ancak L40S uyumluluğu ve süre elverirse, ayrı tanı koşusu olarak yapılmalı. Model başına önceki ücretli pilotları tekrarlama.
+Bu oturum için L40S 48 GB seçildi. Devstral uyumluluğu, P01/P02 hız ölçümü ve GPT-OSS 4.096 tanısı aşağıda kayıtlı. Bu, ana deney izni değildir. Panel fiyatı ve son fatura ayrıca doğrulanmalı. Model başına önceki ücretli pilotları tekrarlama.
+
+L40S 48 GB'de Devstral FP8, vLLM 0.35.0 ve 32.768 bağlamla concurrency=4 sunucusu başarıyla açıldı. `src/throughput.py --profile devstral --concurrency 4 --port 18626 --live` P01/P02 için 8 seri ve 8 paralel birimi hatasız tamamladı. Seri 371,13 sn (77,60 birim/saat), dörtlü 126,23 sn (228,15 birim/saat); hızlanma 2,94×, yöntem kararı farkı 0. Seri/paralel API çağrıları 27/25, Investigator araçları 9/7. Küçük teknik örnek; doğruluk veya ana deney performansı çıkarımı değildir. Saatlik fiyat bu ölçüme eklenmedi. Kayıt `results/raw/throughput/20261219T190334743054Z/summary.json`.
+
+### 19 Aralık · L40S GPT-OSS ve sıra kontrolü
+
+Aynı L40S 48 GB podunda GPT-OSS 20B MXFP4, vLLM 0.35.0 ve TRITON_ATTN başarıyla açıldı. Citation-v2/4.096 P01 tanısı iki istemde de geçerli Reviewer ve Investigator kararları üretti; ikisi de B dedi, Investigator depo aracı çağırmadı. Her istem iki API çağrısı yaptı. Toplamlar definitions 12.892 token / 20,32 sn, evidence 13.081 token / 20,17 sn. Hata, çıktı sınırı aşımı veya geçersiz kanıt yok. Kayıtlar `results/raw/citation-v2-4096/20261219T191547392605Z/runs.jsonl` ve `results/raw/citation-v2-4096/20261219T191608133142Z/runs.jsonl`. Tek görev ve istem başına bir tekrar; model kalitesi çıkarımı değildir.
+
+Devstral canlı ters sıra kontrolü (±15, tohum 625) iki ayrı istemde çalıştırıldı. `definitions` için beş kaydın dördü geçerli, P03 Investigator çıktı sınırını aştı. Kısmi seri özet üretilmedi ve başarısız birim tekrarlanmadı. `evidence` için 5/5 geçerli; M1 5/5, M2 3/5, M3 4/5, M4 4/5, M6 1/5 aynı patch/denk çıktı. Tekrarlanan aynı konum ve denklik geçişleri ayrıca `summary.json` içinde. Bu küçük duyarlılık kontrolü model tercihi veya ana sonuç değildir. Kayıtlar `results/raw/order-check/20261219T192233548760Z/` ve `results/raw/order-check/20261219T192755020929Z/`.
+
+İki model sunucusu da durduruldu ve GPU belleği boşaldı. Runpod podu panelden ayrıca durdurulmalı; SSH oturumunu kapatmak kiralamayı bitirmez. Güncel saatlik fiyat ve fatura doğrulanmadı. Ham kayıtları ve yeni deney özetlerini koru, insan tercihlerini açma.
+
+### 19 Aralık · 15 USD bütçe ve Devstral ilk ana dilim
+
+Kullanıcı Devstral + Llama ana deneyleri için 15 USD tavanı onayladı ve mevcut L40S podunun ücretlerini bu tavana dahil etmedi. Panelde bu pod için 1,09 USD/saat compute + 0,007 USD/saat container storage, toplam 1,10 USD/saat bildirildi; birikmiş toplam tutar ayrıca paylaşılmadı. Llama için yeni kiralama öncesi kendi güncel fiyatını ve 15 USD sınırını kontrol et.
+
+Mevcut L40S podunda Devstral concurrency=4 ile ana koşu tamamlandı: ilk altı görev `--limit-pairs 6` ile 36 birim/421,05 sn, devamı 264 birim/3.881,94 sn; toplam 300/300 birim, 4.302,99 sn duvar süresi. Manifest 50 görevi ve sabit ayarları doğruluyor. 32 birimde Investigator araç hatası var: 25 `Unknown symbol`, 4 araç argümanı tür hatası, 3 geçersiz araç argümanı. Kayıtlar başarısız rol olarak korunmalı; yeniden denenmemeli veya istem değişikliğiyle onarılmamalı. İnsan tercihleri açılmadı.
+
+`src/main_run.py`'ye `--limit-pairs` eklendi; manifest yine 50 görevin tamamını içerir. `tests/test_parallel.py` ile sınırlı ilk dilimden aynı dizinde eksik birimlere devam doğrulandı. Değişiklik sonrası test paketi 61/61 geçti. Canlı sonuçlar `results/raw/main-v1/live/devstral` altında. Tek profilli teknik analiz `results/raw/main-v1/summary-devstral-technical.json` dosyasına yazıldı; `human` alanı `null`, insan verisi yüklenmedi. Llama ana koşusu başlamadı.
+
+Devstral ana koşusu tamamlandı. Sunucusu ve SSH tüneli durduruldu; L40S podu panelden hâlâ kapatılmalı. Kullanıcı bu mevcut podun ücretlerini 15 USD deney tavanı dışında tuttu. Llama için doğrulanmış 96 GB RTX PRO 6000 Workstation Edition GPU'yu ayrı oturumda kullan; güncel saatlik fiyatı kontrol et ve bu yeni kiralamayı 15 USD tavanı içinde tut. Llama sıra kontrolü ve 300 birimlik ana koşusu henüz başlamadı.
 
 ### Kalan işler ve önerilen sıra
 
-1. **Maliyet kontrolü.** Son pod kapatıldı. Teknik deneme kısa olduğu için mümkünse sonraki GPU oturumuyla birleştir. Yeniden açılan podda port ve disk değişebilir.
+1. **Maliyet kontrolü.** Mevcut L40S podu açık, fakat Devstral sunucusu ve SSH tüneli ilk 36 birimden sonra durduruldu. Bu podun ücretleri kullanıcı tarafından 15 USD tavanı dışında tutuldu. Daha sonra Llama için açılacak podun panel fiyatını ve deney harcamasını 15 USD tavanında tut; SSH'yi kapatmak kiralamayı bitirmez.
 2. **İnsan değerlendirmeleri.** Tek ana grubu doğrula, eksik görevleri aynı grupta dengele. Bir sonraki yedeği doğrula. Yanıt içeriklerini açmadan kapsama ve iki farklı katılımcı sayısını takip et. 50 görevde ikişer değerlendirme hedefi yetişmezse gerçekleşen kapsama ve uzlaşma sayısını açıkça raporla.
-3. **Protokol kararı.** İki ana model önerisini ve GPU bütçesini kullanıcıyla kesinleştir. GPT-OSS tanı protokolünü ana deneyle birleştirme.
-4. **Ana koşu öncesi.** Çevrimdışı simülasyon ve devam testi tamamlandı. Canlı sıra kontrolü bekliyor. Kapsamı ve protokolü sürümle.
-5. **Gerçek deney.** Henüz başlatılmadı. İnsan etiketleri beklenmeden çalışabilir. Onaylanan her profil için 300 birim, iki modelde 600, üç modelde 900. Eşzamanlı ikinci yazıcı çalıştırma. Sonra `src/main_analysis.py` ile önce etiketsiz teknik özet, en sonda sabitlenmiş tek yedek ve grup ile insan uyumu. Kod ve ham çıktıları özel olarak yedekle.
+3. **Protokol kararı.** Kullanıcı 19 Aralık'ta Devstral + Llama ana karşılaştırmasını, GPT-OSS'un teknik ekte ayrı raporlanmasını seçti. Üçlü karşılaştırma kapsam dışı. Ana deney için 15 USD toplam tavan onaylandı; Runpod'daki mevcut açık podun birikmiş ücreti ve güncel saatlik fiyat panelden doğrulanmalı. GPT-OSS tanı protokolünü ana deneyle birleştirme.
+4. **Ana koşu.** Çevrimdışı simülasyon ve devam testi tamamlandı. Devstral canlı sıra kontrolünde `definitions` P03 çıktı sınırı nedeniyle 4/5 geçerli; `evidence` 5/5 geçerli. Devstral ana koşusu 300/300 tamamlandı; 32 Investigator araç hatası sabit kurala göre başarısız sayılmalı. Llama canlı sıra kontrolü ve 300 birimlik ana koşusu bekliyor. Bütçe tavanını takip et.
+5. **Sonuç analizi.** İki profil tamamlanınca `src/main_analysis.py` ile önce etiketsiz teknik özeti üret. Daha sonra sabitlenmiş tek yedek ve grup ile insan uyumunu ekle. Kod ve ham çıktıları özel olarak yedekle.
 6. **Teslim.** İngilizce/Türkçe dil ve biçim şartlarını yönergeden tekrar kontrol et. Yöntem şeması, örnek karar izi, kapsama, M1–M6 sonuçları, hata ve maliyet tabloları, belirsizlik aralıkları, sınırlılıklar, kaynaklar ve yapay zekâ beyanı ile raporu tamamla. Sunumu 10 dakika prova et. Ninova yükleme ve dosya kontrolü bekliyor.
 
 ### Yeni oturuma kopyalanacak mesaj
 
-> Önce DEVIR.md ve docs/ana_deney.md dosyalarını oku. Paralel altyapı hazır, 600 sentetik kayıt doğrulandı. Ücretli denemelerden önce kapsamı ve fiyatı kontrol et. Gerçek GPU hız testi, GPT-OSS 4.096 denemesi, canlı ters sıra ve ana deney bekliyor. İnsan tercihlerini açma.
+> Önce DEVIR.md ve docs/ana_deney.md dosyalarını oku. Devstral + Llama ana kapsamı seçildi; GPT-OSS teknik ekte kalacak. Sentetik preflight ve 61 test başarılı. Devstral L40S ana koşusu 300/300 tamamlandı; 32 Investigator araç hatası başarısız sayıldı, kayıtları tekrarlama. GPT-OSS citation-v2/4.096 P01 tanısı tamamlandı. Mevcut L40S podunu panelden kapat; Llama için 96 GB podu kullan ve 15 USD kalan bütçe tavanını izle. İnsan tercihlerini açma.

@@ -1,8 +1,8 @@
 # Ana deney protokolü · 19 Aralık 2026
 
-## Önerilen kapsam ve birincil karşılaştırma
+## Kararlaştırılan kapsam ve birincil karşılaştırma
 
-Bu revizyon teknik pilotlardan sonra, ana koşulardan ve insan tercihleriyle karşılaştırmadan önce hazırlandı. Önceki tasarım üç model içeriyordu. Aşağıdaki iki modelli kapsam, ücretli çalıştırma öncesi karara bağlanacak öneridir. Model ve ayar seçimi için insan tercihleri kullanılmaz.
+Bu revizyon teknik pilotlardan sonra, ana koşulardan ve insan tercihleriyle karşılaştırmadan önce hazırlandı. 19 Aralık 2026'da ana kapsam Devstral ve Llama olarak kararlaştırıldı; GPT-OSS sonuçları teknik ekte ayrı raporlanacak ve ana model karşılaştırmasına katılmayacak. Üçlü adil karşılaştırma bu kapsamda yapılmayacak. Model ve ayar seçimi için insan tercihleri kullanılmaz.
 
 **Araştırma sorusu.** Aynı sayıda ikinci inceleme hakkı varken, statik metriklerle ilk ajanın anlaşamadığı veya herhangi birinin denklik bildirdiği görevleri seçmek insan uzlaşmasıyla uyumu rastgele seçimden daha fazla artırıyor mu?
 
@@ -12,7 +12,7 @@ Bu revizyon teknik pilotlardan sonra, ana koşulardan ve insan tercihleriyle kar
 
 **Destekleyici karşılaştırmalar.** M4−M2 ilk ajana ek katkıyı, M4−M3 her görevde yalnız ikinci ajanı kullanma seçeneğini, M4−M6 ise ikinci ajana araç sunmanın etkisini ölçer. M1 statik referanstır. M6 araçsız ikinci roldür. Araç sunmak, çağrı yapmak ve doğru kanıt bulmak farklı olaylardır. M3 bütün görevlerde çalışır. `route_outcomes` içindeki agree, disagree, tie, invalid grupları için M3 ile M2'nin doğruya ve yanlışa dönüş sayılarını göster. Uzlaşma olmayan görevler teknik kapsamada kalır. Bu alt gruplar betimseldir. Aynı görev birden fazla grupta görülebilir.
 
-**Model kararı.** ±15 pilotunda Devstral 10/10 geçerli ve 17 inceleme aracı çağrısıyla birincil aday. Llama 10/10 geçerli ve sıfır araç çağrısıyla bağımsız bir modelde aynı soruyu sınamak için ikinci aday. Sonuçlar model başına ayrı sunulur. İki model aynı görevleri değerlendirdiğinden 100 bağımsız görev yoktur. GPT-OSS'un standart pilotunda Investigator 0/20 geçerliydi. Bu olumsuz sonucu raporla. Tek kanıt kimliği ve artırılmış çıktı payı görevi ve kaynak sınırını değiştiriyor. GPT-OSS citation-v2 denemeleri teknik ek olarak kalır. Adil bir üçlü karşılaştırma istenirse yeni ortak protokolü üç modelde de aynı koşullarda yeniden pilotla. Eski ve yeni puanları tek tabloda sıralama.
+**Model kararı.** ±15 pilotunda Devstral 10/10 geçerli ve 17 inceleme aracı çağrısıyla birincil aday. Llama 10/10 geçerli ve sıfır araç çağrısıyla bağımsız bir modelde aynı soruyu sınamak için ikinci aday. Sonuçlar model başına ayrı sunulur. İki model aynı görevleri değerlendirdiğinden 100 bağımsız görev yoktur. GPT-OSS'un standart pilotunda Investigator 0/20 geçerliydi. Bu olumsuz sonucu raporla. Citation-v2/4.096 P01 teknik tanısında iki istem de geçerli sonuç verdi; bu tek görevlik sonuç standart protokol pilotunu geçersiz kılmaz ve teknik ekte ayrı kalır. Eski ve yeni puanları tek tabloda sıralama.
 
 **Eğitim verisi riski.** [S28 başlangıç sürümünün](https://github.com/MemPalace/mempalace/commit/ba30ab6951c0e19f3d23828d371dd2f5af0be783) erişilebilen tek [kök commit'i](https://github.com/MemPalace/mempalace/commit/068dbd9a7be0af3c37bbbf1ed0e3dc477f850af8) 4 Nisan 2026 tarihli (UTC−07). Git geçmişinde `git log --max-parents=0 --format="%H %aI %cI" ba30ab6951c0e19f3d23828d371dd2f5af0be783` ile doğrulandı. Bu tarih [sabit hakem revizyonlarından](gpu_pilotu.md) sonra. Proje düzeyinde düşük risk gerekçesidir. Yeniden kullanılan kod, daha eski özel sürümler ve yeniden yazılmış Git geçmişi olasılığı sürer. S28 tek örnektir, ayrı bir performans tahmini değildir. S28 için insan uzlaşması yoksa bunu bildir. Önceki plandaki 10 ek çift genişletme seçeneğidir.
 
@@ -62,6 +62,10 @@ Sunucu ve ana çalıştırıcıda `--concurrency` varsayılanı 1, seçenekleri 
 **Ana deney örneği.** Yalnızca kapsam ve bütçe kesinleşince `& $py -B -X utf8 src/main_run.py --profile devstral --concurrency 4 --port 18626 --live` kullanılabilir. Aynı komut tamamlanan birimleri atlar. Sunucu kesintisinde çalışan kardeş birimler sonuçlarını yazabilir. Başarılı komutların süreleri profil dizinlerinin yanında `timing-*.json` dosyalarına kaydedilir. Paralel koşuda örtüşen rol sürelerini toplayarak GPU ücreti hesaplama. Gerçek ücret için paneldeki kiralama süresini kullan.
 
 ## GPU oturumu ve bütçe
+
+19 Aralık 2026'da kullanıcı Devstral + Llama ana deneyi için 15 USD sert tavan onayladı; mevcut L40S podunun ücretleri bu tavana dahil değil. Kullanıcı panelde L40S için 1,09 USD/saat compute + 0,007 USD/saat container storage (toplam 1,10 USD/saat) bildirdi. Birikmiş toplam tutar ayrıca verilmedi. Llama için yeni kiralama öncesi panel fiyatını ve kalan proje bütçesini kontrol et. İlk beş ana görevde gerçekleşen süreyi ve faturayı kontrol et; ana deney tahmini 15 USD'yi aşarsa sonraki aşamaya geçmeden dur ve yeniden onay al. Önceki 9,77–12,92 USD tahminleri eski fiyat ve hızlara dayanır, üst sınır değildir. L40S'teki 2,94× Devstral hızlanması küçük örnektir; ana yük için garanti sayılmaz.
+
+İlk maliyet kontrolü için çalıştırıcıyı `--limit-pairs 6` ile başlat. Bu ilk altı görevin 36 birimini işler, fakat manifestte tam 50 görev ve aynı sabit ayarlar kalır. Gerçek süreyi ve panel ücretini değerlendir. Devam onaylanırsa aynı profil, concurrency, çıktı dizini ve diğer argümanlarla `--limit-pairs` olmadan tekrar çalıştır; tamamlanan 36 birimi atlar ve kalan 264 birimi sürdürür. Limit veya concurrency değişikliği yapmak için değil, aynı koşuyu bölerek sürdürmek için kullanılır.
 
 1. Yeni podda modeli, saatlik ücreti, önbellek ve disk alanını kontrol et. Katılımcı verilerini yerelde tut. Her profili kendi doğrulanmış ortamında, sırayla aç. 50 GB diskli podda iki modeli önbellekte birlikte tutabileceğini varsayma.
 2. Önce Devstral sunucusu hazırken `src/order_check.py --profile devstral --port 18626 --live` ile önceki 10 özgün pilot kararının ters sırasını çalıştır. Aynı girdiyi doğrula, sıra tutarlılığını raporla. Sıra duyarlılığına göre görev eleme. Ardından onaylı ana kapsamda 300 birim çalıştır.

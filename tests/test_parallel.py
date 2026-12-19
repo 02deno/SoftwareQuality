@@ -70,3 +70,20 @@ class ParallelTests(unittest.TestCase):
             timing = list(dest.parent.glob("timing-*.json"))
             self.assertEqual(len(timing),1)
             self.assertEqual(json.loads(timing[0].read_bytes())["concurrency"],4)
+
+    def test_pair_limit_keeps_full_manifest_for_resume(self):
+        tasks = [dict(id=f"S{i:02}",repo="example") for i in range(1,4)]
+        def read(pair):
+            texts = ["def f(): return "+str(i) for i in range(3)]
+            return Review({"p.py":texts[0]},"p.py",texts),"example","abc"
+        def fake(pair,key,client,review,issue,digest,context,prompt):
+            return dict(id=pair["id"],policy=key,prompt=prompt,seed=client.seed,role_errors={})
+        with tempfile.TemporaryDirectory() as tmp, patch("main_run.pairs",return_value=tasks), \
+                patch("main_run.location",return_value=Path(__file__)),patch("main_run.read",side_effect=read), \
+                patch("main_run.unit",side_effect=fake):
+            folder = Path(tmp)
+            dest = folder/"simulation/devstral"
+            self.assertEqual(run(folder,["devstral"],limit_pairs=2),(12,0,0))
+            self.assertEqual(len(json.loads((dest/"manifest.json").read_bytes())["inputs"]),3)
+            self.assertEqual(run(folder,["devstral"]),(6,12,0))
+            self.assertEqual(len(list(dest.glob("S*.json"))),18)

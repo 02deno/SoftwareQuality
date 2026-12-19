@@ -115,13 +115,16 @@ def dispatch(jobs,concurrency):
                 yield future.result()
 
 
-def run(folder,keys,live=False,port=8000,concurrency=1):
+def run(folder,keys,live=False,port=8000,concurrency=1,limit_pairs=None):
     if concurrency not in (1,2,4,8) or not keys or len(set(keys))!=len(keys):
         raise ValueError("Invalid concurrency or duplicate profiles")
     sample = pairs()
+    if limit_pairs is not None and (limit_pairs < 1 or limit_pairs > len(sample)):
+        raise ValueError("Invalid pair limit")
     missing = [p["id"] for p in sample if not location(p).is_file()]
     if missing:
         raise SystemExit(f"Run src/main_inputs.py first. Missing {missing}")
+    selected = sample if limit_pairs is None else sample[:limit_pairs]
     dirs = {k:folder/("live" if live else "simulation")/k for k in keys}
     clients = {}
     for i,key in enumerate(keys):
@@ -158,8 +161,8 @@ def run(folder,keys,live=False,port=8000,concurrency=1):
             yield file,(pair,key,client,review,issue,digest,context,prompt)
 
     # Only keep two repository graphs resident even when eight units are active.
-    for index in range(0,len(sample),2):
-        group = sample[index:index+2]
+    for index in range(0,len(selected),2):
+        group = selected[index:index+2]
         jobs = (job for pair in group for job in prepare(pair))
         for failed in dispatch(jobs,concurrency):
             errors += failed
@@ -181,10 +184,11 @@ if __name__=="__main__":
     parser.add_argument("--port",type=int,default=8000)
     parser.add_argument("--live",action="store_true")
     parser.add_argument("--concurrency",type=int,choices=(1,2,4,8),default=1)
+    parser.add_argument("--limit-pairs",type=int)
     parser.add_argument("--output",type=Path,default=ROOT/"results/raw/main-v1")
     args = parser.parse_args()
     if args.live and not args.profile:
         parser.error("--live requires an explicit --profile")
     if args.profile and len(args.profile)!=len(set(args.profile)):
         parser.error("Duplicate profile")
-    run(args.output,args.profile or list(PROFILES),args.live,args.port,args.concurrency)
+    run(args.output,args.profile or list(PROFILES),args.live,args.port,args.concurrency,args.limit_pairs)

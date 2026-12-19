@@ -30,13 +30,13 @@ def dense_copy(snapshot, target):
     (target/"config.json").write_text(json.dumps(config), encoding="utf8")
 
 
-def command(key, port, local=None):
+def command(key, port, local=None, *, concurrency=1):
     p = PROFILES[key]
     source = [str(local)] if local else [p["repo"],"--revision",p["revision"],
             "--tokenizer-revision",p["revision"]]
     return ["vllm","serve",*source,"--served-model-name",served_name(key),
             "--host","127.0.0.1","--port",str(port),"--max-model-len","32768",
-            "--max-num-seqs","1","--gpu-memory-utilization","0.90",
+            "--max-num-seqs",str(concurrency),"--gpu-memory-utilization","0.90",
             "--generation-config","vllm","--enable-auto-tool-choice",
             "--tool-call-parser",PARSERS[key]] + (
                 ["--attention-backend","TRITON_ATTN"] if key=="gpt-oss" else [])
@@ -46,12 +46,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("profile",choices=PROFILES)
     parser.add_argument("--port",type=int,default=8000)
+    parser.add_argument("--concurrency",type=int,choices=(1,2,4,8),default=1)
     parser.add_argument("--start",action="store_true")
     args = parser.parse_args()
     llama = args.profile == "llama"
     version = "0.24.0" if llama else VERSION
     print(f"vLLM {version}" + (" (local dense metadata copy on start)" if llama else ""))
-    cmd = command(args.profile,args.port)
+    cmd = command(args.profile,args.port,concurrency=args.concurrency)
     print(shlex.join(cmd), flush=True)
     if not args.start:
         return
@@ -80,7 +81,7 @@ def main():
             source = subprocess.check_output([python,"-c",download,p["repo"],p["revision"]],
                                              text=True,env=process_env).strip()
             dense_copy(Path(source), Path(tmp))
-            cmd = command(args.profile,args.port,tmp)
+            cmd = command(args.profile,args.port,tmp,concurrency=args.concurrency)
         cmd[0] = str(env/"bin/vllm")
         subprocess.run(cmd,check=True,env=process_env)
 

@@ -8,7 +8,7 @@ from io import BytesIO
 from urllib.error import HTTPError
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"src"))
-from main_analysis import consensus,analyze
+from main_analysis import consensus,analyze,route_outcomes,check_settings
 from main_run import run,unit,PLAN
 from model_pilot import LocalChat
 from repository import Review
@@ -23,6 +23,26 @@ PAIR = dict(id="S01",repo="test/repo")
 
 
 class MainTests(unittest.TestCase):
+    def test_diagnostic_limit_rejected_in_main_analysis(self):
+        row = dict(seed=625,radius=15,generation=dict(seed=625,temperature=0.2,max_tokens=2048))
+        check_settings(row)
+        row["generation"]["max_tokens"] = 4096
+        with self.assertRaises(ValueError):
+            check_settings(row)
+
+    def test_routing_opportunity_and_missing_reference(self):
+        def row(task,metric,first,second,routed):
+            return dict(id=task,methods=dict(M1=metric,M2=first,M3=second),
+                        escalated=routed,investigator=dict(trace=[]))
+        rows = [row("x","A","A","B",False),row("x","A","B",None,True),
+                row("z","Denk","B","A",True),row("y","A",None,"A",False)]
+        groups = route_outcomes(rows,{"x":"B","y":"A"})
+        self.assertEqual(groups["agree"]["fixed"],1)
+        self.assertEqual(groups["disagree"]["broken"],1)
+        self.assertEqual(groups["disagree"]["invalid_investigator"],1)
+        self.assertIsNone(groups["tie"]["delta_m3_m2"])
+        self.assertEqual(groups["invalid"]["routed"],0)
+
     def test_resume_and_plan_guard(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -64,6 +84,8 @@ class MainTests(unittest.TestCase):
         self.assertEqual(m["M4"]["accuracy"],0.5)
         self.assertEqual(m["M4"]["invalid"],1)
         self.assertEqual(m["M5"]["accuracy"],0.25)
+        self.assertEqual(m["M5"]["role_ms"],3)
+        self.assertEqual(m["M4"]["Denk"]["tasks"],0)
         self.assertEqual([m[k]["tokens"] for k in ("M2","M3","M4","M5","M6")],[20,20,30,30,30])
         self.assertEqual(result["comparisons"]["M4-M6_routed"]["fixed"],1)
 

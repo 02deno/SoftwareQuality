@@ -31,9 +31,17 @@ def random_routes(records, seed=625, draws=1000):
                               for r in records})
 
 
+def citation_group(limit):
+    if limit not in (2048,4096):
+        raise ValueError("Unexpected citation token limit")
+    return "citation-v2" if limit==2048 else "citation-v2-4096"
+
+
 def run(pilot=None, experiment=False, *, policy_factory=OfflinePolicy, radius=None,
         model="offline-v1", prompt=None, simulated=True, repeat=1, revision=None,
-        generation=None, reverse_reference=None):
+        generation=None, reverse_reference=None, citation_trial=False):
+    if citation_trial and (reverse_reference is not None or pilot != "P01"):
+        raise ValueError("Citation trial is limited to original P01")
     token = CACHE_ONLY.set(True)
     try:
         pairs = json.loads(MANIFEST.read_text(encoding="utf8"))["matches"]
@@ -42,7 +50,10 @@ def run(pilot=None, experiment=False, *, policy_factory=OfflinePolicy, radius=No
             raise ValueError("Incomplete or duplicate pilot set")
         tasks = load_benchmark()
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        folder = ROOT/"results"/"raw"/("order-check" if reverse_reference is not None else "workflow")/stamp
+        group = "order-check" if reverse_reference is not None else "workflow"
+        if citation_trial:
+            group = citation_group(generation["max_tokens"])
+        folder = ROOT/"results"/"raw"/group/stamp
         folder.mkdir(parents=True)
         records = []
         with (folder/"runs.jsonl").open("x",encoding="utf8") as stream:
@@ -55,6 +66,8 @@ def run(pilot=None, experiment=False, *, policy_factory=OfflinePolicy, radius=No
                            context="full" if radius is None else "ast-v1",
                            mode="experiment" if experiment else "selective",
                            path=p["path"], commit=p["base_commit"], api_calls=0, tokens=0, usd=0)
+                if citation_trial:
+                    row["response_protocol"] = "citation-v2"
                 try:
                     texts = replay(p, task)
                     issue = issue_for(p,task)

@@ -11,15 +11,19 @@ from benchmark import ROOT
 from experiment import random_routes
 from main_inputs import pairs
 from main_run import PLAN, ROLES, cells, atomic
-from workflow import CHOICES
+from model_files import PROFILES
+from model_pilot import LocalChat
+from ordinal_analysis import FIELDS, analyze_ordinal, human_summary, read_score
+from workflow import CHOICES, route
 
 
 def ratio(a,b):
     return a/b if b else None
 
 
-def consensus(rows,batch):
+def references(rows,batch):
     votes = defaultdict(list)
+    ratings = {field:defaultdict(list) for field in FIELDS}
     seen = set()
     submitted = 0
     for r in rows:
@@ -35,6 +39,10 @@ def consensus(rows,batch):
                 raise ValueError("Duplicate participant/task")
             seen.add(identity)
             submitted += 1
+            for field in FIELDS:
+                score = read_score(item["shown"].get(field),item["flip"])
+                if score is not None:
+                    ratings[field][task].append(score)
             choice = item["shown"]["choice"]
             if choice=="?":
                 continue
@@ -52,10 +60,16 @@ def consensus(rows,batch):
     n = sum(totals.values())
     observed = sum(sum(a!=b for a,b in combinations(v,2))*2/(len(v)-1) for v in paired.values())
     expected = sum(c*(n-c) for c in totals.values())/(n-1) if n>1 else 0
-    return gold,dict(submitted=submitted,valid=sum(map(len,votes.values())),paired=len(paired),
+    summary = dict(submitted=submitted,valid=sum(map(len,votes.values())),paired=len(paired),
                      consensus=len(gold),support=dict(Counter(gold.values())),
                      raw_agreement=mean(agreements) if agreements else None,
                      nominal_alpha=1-observed/expected if expected else None)
+    summary["ordinal"] = {field:human_summary(data) for field,data in ratings.items()}
+    return gold,summary,ratings
+
+
+def consensus(rows,batch):
+    return references(rows,batch)[:2]
 
 
 def interval(values):
@@ -82,6 +96,27 @@ def usage(role):
     if not calls or not all(calls):
         return None
     return sum(u["total_tokens"] for u in calls)
+
+
+def route_outcomes(rows,gold):
+    """Compare both available role decisions, including the unselected M3."""
+    groups = defaultdict(list)
+    for row in rows:
+        m = row["methods"]
+        groups[route(m["M1"],m["M2"])].append(row)
+    output = {}
+    for reason,group in groups.items():
+        labeled = [r for r in group if r["id"] in gold]
+        changes = [int(r["methods"]["M3"] == gold[r["id"]]) -
+                   int(r["methods"]["M2"] == gold[r["id"]]) for r in labeled]
+        output[reason] = dict(
+            units=len(group), routed=sum(r["escalated"] for r in group),
+            investigator_used_tools=sum(bool(r["investigator"]["trace"]) for r in group),
+            invalid_investigator=sum(r["methods"]["M3"] is None for r in group),
+            labeled_units=len(labeled), labeled_tasks=len({r["id"] for r in labeled}),
+            fixed=changes.count(1), broken=changes.count(-1),
+            delta_m3_m2=mean(changes) if changes else None)
+    return output
 
 
 def analyze(rows,gold):
@@ -115,11 +150,12 @@ def analyze(rows,gold):
                     buckets[row["id"],row[fixed]].append(choice)
             flips = [a!=b for choices in buckets.values() for a,b in combinations(choices,2)]
             results[method][field] = mean(flips) if flips else None
-        for label in ("A","B"):
+        for label in CHOICES:
             predicted = sum(r["methods"][method]==label for r in labeled)
             support = sum(gold[r["id"]]==label for r in labeled)
             hit = sum(r["methods"][method]==label==gold[r["id"]] for r in labeled)
-            results[method][label] = dict(precision=ratio(hit,predicted),recall=ratio(hit,support),
+            results[method][label] = dict(tasks=sum(c==label for c in gold.values()),
+                                          precision=ratio(hit,predicted),recall=ratio(hit,support),
                                           f1=ratio(2*hit,predicted+support))
     draws = PLAN["m5_draws"]
     correct = [0]*draws
@@ -127,9 +163,13 @@ def analyze(rows,gold):
     comparisons = defaultdict(float)
     token_totals = [results["M2"]["tokens"]]*draws
     routed = sum(r["escalated"] for r in rows)
+    expected_ms = results["M2"]["role_ms"]
+    expected_tools = 0
     for i,(_,group) in enumerate(sorted(groups.items())):
         price = {r["id"]:usage(r["investigator"]) for r in group}
         fraction = mean(r["escalated"] for r in group)
+        expected_ms += fraction*sum(r["investigator"]["ms"] for r in group)
+        expected_tools += fraction*sum(len(r["investigator"]["trace"]) for r in group)
         for row in group:
             t = row["id"]
             if t in gold:
@@ -142,6 +182,7 @@ def analyze(rows,gold):
                 extra = [price[k] for k in s["investigated"]]
                 token_totals[j] = token_totals[j]+sum(extra) if None not in extra else None
     results["M5"] = dict(accuracy=mean(comparisons.values()) if n else None,
+        role_ms=expected_ms,tools=expected_tools,
         random_95=interval([x/n for x in correct]) if n else None,
         invalid=mean(missing),tokens=mean(token_totals) if None not in token_totals else None)
     contrasts = {}
@@ -168,17 +209,24 @@ def analyze(rows,gold):
                                          fixed=diffs.count(1),broken=diffs.count(-1))
     return dict(units=len(rows),labeled_tasks=len(tasks),escalated=routed,
         median_unit_ms=median(r["total_ms"] for r in rows),role_errors=dict(errors),
-        methods=results,comparisons=contrasts)
+        methods=results,comparisons=contrasts,route_outcomes=route_outcomes(rows,gold))
+
+
+def check_settings(row):
+    expected = LocalChat("check",0,row["seed"],False,temperature=PLAN["temperature"]).settings()
+    if row["generation"] != expected or row["radius"] != PLAN["radius"]:
+        raise ValueError("Generation or radius mismatch")
 
 
 def load(folder):
     meta = json.loads((folder/"manifest.json").read_bytes())
-    if meta["plan"]!=PLAN:
+    if meta["plan"]!=PLAN or meta["profile"]!=PROFILES[meta["key"]]:
         raise ValueError("Plan mismatch")
     rows = []
     for pair in pairs():
         for path,prompt,seed in cells(folder,pair["id"]):
             r = json.loads(path.read_bytes())
+            check_settings(r)
             if (r["id"],r["prompt"],r["seed"],r["simulated"],r["policy"],r["revision"]) != (
                 pair["id"],prompt,seed,meta["simulated"],meta["key"],meta["profile"]["revision"]):
                 raise ValueError(f"Invalid checkpoint {path}")
@@ -195,7 +243,7 @@ def main():
     args = parser.parse_args()
     if bool(args.backup)!=bool(args.batch):
         parser.error("Specify both --backup and --batch")
-    gold,reference = {},None
+    gold,reference,ratings = {},None,None
     output = {}
     baseline = None
     for folder in args.folders:
@@ -210,8 +258,10 @@ def main():
             backup = json.loads(args.backup.read_bytes())
             if backup["format"]!="blg625-v1":
                 parser.error("Unexpected backup")
-            gold,reference = consensus(backup["rows"],args.batch)
+            gold,reference,ratings = references(backup["rows"],args.batch)
         output[meta["key"]] = analyze(rows,gold)
+        if ratings is not None:
+            output[meta["key"]]["ordinal"] = analyze_ordinal(rows,ratings,PLAN)
     args.out.parent.mkdir(parents=True,exist_ok=True)
     atomic(args.out,dict(simulated=baseline[0],human=reference,models=output))
     print(args.out)

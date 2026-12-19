@@ -48,7 +48,7 @@ Yönetimde dinamik grup, kişi başına görev sınırı, dengeleme, ters A/B g�
 
 D1 üzerinde `DB/reviews`, yerel pilot ve ana çalışmada SQLite. Windows görevi `BLG625-Study-Backup` saat 19.00 için kayıtlı. 19 Aralık 20.43.30 çalışması sonuç kodu 0. Elle yedek `scripts/Yedekle.cmd`. `results/raw/backups/20261219-174339-607692/online.json` içinde dört grup var. Bir grupta 10 gönderim, 10 farklı görev, iki yanıtlı görev 0. Bu yedek anlık durumu temsil eder. Henüz çift insan referansı üretilemiyor. Hedef 50 × 2 = 100 gönderim, dolayısıyla en az 90 ek geçerli değerlendirme gerekiyor. Çelişkiler veya bilgi yetersiz yanıtları ek katılım gerektirebilir. Tek ana grubu yönetimden doğrula. Başka gruplardaki test verilerini karıştırma.
 
-Katılımcıların seçimleri yalnızca son analizde açılmalı. `main_analysis.py` belirtilen tek gruptaki onaylı gönderimleri kullanır. A/B tersliğini giderir, “?” yanıtını dışarıda bırakır, en az iki geçerli oy ve oybirliği ister. Uyuşmazlık denk sayılmaz. Ham uyum ve nominal Krippendorff alfa hesaplanır. İki ayrı nitelik için sıralı alfa ve Kendall τ-b henüz otomatik üretilmiyor. Önceki planda geçen ek eğitim sızıntısı kontrolü için 10 bağımsız çift ve canlı model A/B sırası testi de henüz tamamlanmadı.
+Katılımcıların seçimleri yalnızca son analizde açılmalı. `main_analysis.py` belirtilen tek gruptaki onaylı gönderimleri kullanır. A/B tersliğini giderir, “?” yanıtını dışarıda bırakır, en az iki geçerli oy ve oybirliği ister. Uyuşmazlık denk sayılmaz. Ham uyum ve nominal Krippendorff alfa hesaplanır. İki ayrı nitelik için sıralı alfa ve Kendall τ-b ayrı hesaplanır. Önceki planda geçen ek eğitim sızıntısı kontrolü için 10 bağımsız çift ve canlı model A/B sırası testi de henüz tamamlanmadı.
 
 ## Dosyalar ve yeniden çalıştırma
 
@@ -123,7 +123,7 @@ $py = '.\.venv\Scripts\python.exe'
 
 Süreler işlenen birimlerin toplamıdır. `measured_usd` yalnızca bu süreyle liste ücretinin çarpımıdır. `estimated_300_usd` pilot ortalamasını 300 birime taşır. Kurulum, bekleme, kesinti ve daha uzun ana görevler hesaba katılmadı. GPT-OSS başarısız istekler nedeniyle eksik token bilgisi içeriyor. Hız veya doğruluk sıralaması çıkarma. Llama için kullanıcı listesindeki WK ücreti 2,79 USD/saat varsayıldı. Faturayı panelden doğrula.
 
-47 yerel test geçti. Git commit veya push yapılmadı. README, DEVIR.md, GPU rehberi, sunucu betiği, profil testleri, özetleyici ve özet CSV yanında `src/experiment.py`, `src/order_check.py`, `src/token_audit.py`, `src/evidence_audit.py` ve `tests/test_order_check.py` değişikliklerini de gözden geçir.
+Önceki aşamada 47 test geçti. Sonraki yerel commit `27fdcef` ilk pilotu içeriyor. README, DEVIR.md, GPU rehberi, sunucu betiği, profil testleri, özetleyici ve özet CSV yanında `src/experiment.py`, `src/order_check.py`, `src/token_audit.py`, `src/evidence_audit.py` ve `tests/test_order_check.py` değişikliklerini de gözden geçir.
 
 ### 19 Aralık · Çevrimdışı kontroller
 
@@ -145,15 +145,89 @@ Her `summary.json` dosyasında `pairs` bütün görevleri, `valid` iki yönde de
 
 Bu yalnızca yerel şablon testi. vLLM sunucusunun gerçek serileştirmesi ve model başarı oranı doğrulanmadı. Mevcut `visible-lines-v1` davranışı korunuyor. Sonraki adım ayrı deney sürümünde çok dosyalı kanıt kimlikleri, görünürlük doğrulaması ve sınırlı P01 teknik denemesi. Çıktı sınırı hatalarını ayrıca ele al. Protokol değişirse eski pilotla doğrudan birleştirme.
 
+### 19 Aralık · GPT-OSS citation-v2
+
+19 Aralık'ta yeniden açılan podda doğrudan TCP portu değişmişti. Runpod geçidi üzerinden yeni port ve SSH anahtarı doğrulandı. RTX PRO 6000 Blackwell Workstation Edition 96 GB, vLLM 0.35.0, TRITON_ATTN ve aynı sabit GPT-OSS 20B revizyonu kullanıldı. Aşağıdaki komut uygulandı, tekrar çalıştırma.
+
+```powershell
+$py = '.\.venv\Scripts\python.exe'
+& $py -B -X utf8 src/citation_trial.py --live --port 18626
+```
+
+- Yeni kod `src/citation_trial.py` içindeki CitationChat. Ana dosya için A:25, araçtan açılan başka bir dosya için A:F1:25 biçiminde tek kanıt seçilir. Kimlikler yalnızca o rolde görünür, boş olmayan satırlardan üretilir. Doğrudan karar ve submit_decision aynı doğrulayıcıyı kullanır. Standart model_pilot.py akışı visible-lines-v1 olarak kaldı. Bu dosyanın değişmesi ana deney kod parmak izini değiştirir.
+- Çevrimdışı iki P01 istemi başarıyla çalıştı. `results/raw/citation-v2/20261219T181727526013Z` ve `20261219T181728703401Z` simülasyondur. 50 test geçti. Gerçek istek üreticisiyle yerel şablon kontrolü tekrarlandı, 110/110 görünür seçenek kümesi ve S32 için 22.833 tepe girdi doğrulandı. Bu bir canlı başarı ölçümü değildir.
+- **Canlı P01 tamamlandı.** ±15, tohum 625, sıcaklık 0,2 ve 2.048 çıktı sınırı. İki kaydın girdi özetleri, model revizyonu ve üretim ayarları eski P01 ile eşleşti. Dosyalar `results/raw/citation-v2/<run>/runs.jsonl`. İki istem de kaydedildi. Çıkış kodu 1 tek bir rol hatasından kaynaklandı.
+- `20261219T182617202505Z` definitions. Reviewer B, satır 385. Investigator çıktı sınırına ulaştı. Süre 14,16 sn, 2 istek, başarısız çağrının token sayısı eksik.
+- `20261219T182631704101Z` evidence. Reviewer ve Investigator B'yi seçti. Investigator kanıtı `scrapy/pqueues.py` B:392, `for slot in candidates:`. Süre 7,50 sn, 2 istek, 12.005 token. Konum doğrulandı, tek satır gerekçedeki bütün iddiaları doğrulamaz.
+- Önceki iki P01 Investigator yanıtında da kanıt hatası vardı. Yeni protokolde 1/2 geçerli. Her iki istemde M1 ve M2 aynı B kararını verdiğinden M4 ikinci ajanı çağırmadı. Investigator M3 için çalıştı ve iki istemde de depo aracı kullanmadı. İnsan uyumu ve genel başarı hakkında çıkarım yapılamaz. Ayrı teknik kayıtlar 60 birime eklenmedi.
+- Bağlantılar kapatıldı, podun durdurulması kullanıcıya bildirildi. Sonraki öneri, çıktı sınırı için ayrı ve önceden belirlenmiş bir denemeyi iki isteme de uygulamak. Başarısız tek kaydı seçip değiştirme. Canlı sıra kontrolü ve ana deney henüz başlamadı.
+- Bu adımın dosyaları DEVIR.md, src/citation_trial.py, src/evidence_audit.py, src/model_pilot.py, src/experiment.py, tests/test_citation_trial.py ve tests/test_order_check.py. Bu aşamada commit veya push yapmadım.
+
+### 19 Aralık · 4.096 token ön kontrolü
+
+Kullanıcı podu kapattığını bildirdi. Bu aşamada yalnızca çevrimdışı çalışıldı. 51 test geçti. [Bağlam ölçümleri](docs/citation_context.csv) 55 görev × 2 istem için tekil satırlar içerir. `src/evidence_audit.py` ile yeniden üretilebilir. Tüm sayılar GPT-OSS yerel şablonu, ±15 satır, 32.768 bağlam içindir. original sütunu eski Investigator, reviewer ve investigator sütunları citation-v2 ilk istekleri, after_blocks ise iki gerçek get_changed_blocks çıktısının (A ve B) eklendiği varsayımsal Investigator geçmişidir. Bunlar modelin yaptığı çağrılar değildir.
+
+| Durum | En büyük girdi | 4.096 çıktı ayrılınca kalan |
+|---|---:|---:|
+| Reviewer | 15.252 | 13.420 |
+| Investigator | 22.833 | 5.839 |
+| Investigator iki blok çağrısından sonra | 26.443 | 2.229 |
+
+Tüm tepe değerleri S32'de. 110/110 durumda üç senaryo da sığdı. Daha uzun araç geçmişi sınanmadı. P01 evidence Investigator girdisi yerelde 6.194, gerçek sunucuda 6.207 token idi. Yerel sonuçları kesin sunucu ölçümü olarak sunma.
+
+İki P01 isteminin önceki süresi 21,66 sn. WK için 2,79 USD/saat varsayımıyla 0,0168 USD. Tamamlanan üç çağrının çıktı tokenı / rol süresi 194–251 token/sn. Diğer çağrılar sabit kalır ve kesilen tek istek 2.048 ek tokenın tamamını kullanırsa iki istem toplamı yaklaşık 29,8–32,2 sn veya 0,023–0,025 USD. Bu yalnızca bir senaryo. Kurulum ve bekleme hariç. 10 dakikalık kiralama aynı fiyatta 0,465 USD. Yeni araç çağrıları süreyi artırabilir.
+
+**Çevrimdışı deneme tamamlandı.** `src/citation_trial.py --max-tokens 4096` iki simülasyonu `results/raw/citation-v2-4096/` içinde 20261219T182846074367Z ve 20261219T182847180405Z olarak yazdı. Girdi özeti, revizyon, yarıçap ve protokol önceki P01 ile doğrulandı. Yalnızca çıktı sınırı değişti. İlk deney, ana deney ve varsayılan değer 2.048 olarak kaldı.
+
+**Canlı 4.096 denemesi yapılmadı.** Bir sonraki uygun GPT-OSS oturumunda doğru tünel portuyla iki istemi birlikte çalıştır. Eski hata kaydını değiştirme. Teknik başarı için iki Investigator kararının da geçerli olmasını, araç seçimlerini ve süreleri ayrı raporla. 2.048 ile 4.096 arasındaki fark tek görevden genellenemez.
+
+```powershell
+& .\.venv\Scripts\python.exe -B -X utf8 src/citation_trial.py --max-tokens 4096 --live --port 18626
+```
+
+### 19 Aralık · Yönerge ve protokol incelemesi
+
+[19 Aralık ana deney önerisi](docs/ana_deney.md) önceki üç modelli planı daraltır. Ücretli uygulama henüz onaylanmadı. Ana soru Devstral üzerinde M4−M5. Aynı ikinci inceleme sayısında hedefli seçim rastgele seçimden daha iyi mi? Llama'da ayrı tekrar. İki modelde ±15, visible-lines-v1, 2.048 çıktı, iki istem ve üç tohum korunur. GPT-OSS başarısız pilotu ve citation-v2 ayrı teknik bulgu olarak kalır. 4.096 tanı koşusu ana deney için ön koşul değil.
+
+43 depoda 50 benzersiz modül doğrulandı. S28 için başlangıç commit'inden geriye gidilerek 4 Nisan 2026 tarihli tek kök bulundu. Ayrıntı ve yeniden doğrulama komutu ana protokolde. Düşük eğitim sızıntısı riski için bu örneği raporla. 10 ek çift seçeneğini bu kanıtla karıştırma. Yönergede proje bazlı düşük risk aranıyor. Aynı girdide iki istem × üç tekrar, gerçek referans, sınıf desteği, maliyet, geçerlilik tehditleri ve ölçüm ölçekleri raporda görünmeli.
+
+`src/main_analysis.py` artık profil, yarıçap ve üretim ayarlarını kontrol ediyor. Denk için sınıf ölçümleri, M5 beklenen rol süresi ve araç sayısı, yönlendirme nedeni başına düzelen ve bozulan karar sayıları eklendi. 53 test geçti. `results/raw/preflight-v2/summary.json` iki model için güncel kodla 600 sentetik birim, sıfır hata. İkinci çalıştırmada 600 kayıt atlandı. İnsan etiketleri okunmadı. Bu aşama dokümanları ve testleri docs/ana_deney.md, DEVIR.md, src/main_analysis.py, tests/test_main.py.
+
+Önerilen GPU oturumunda 600 ana + 20 ters sıra birimi için pilot hızlarında yaklaşık 3 saat 38 dk. Aynı kartta önceki fiyatlarla 9,77–10,13 USD etkin işlem, bir saat ek süreyle 12,46–12,92 USD. Üst sınır yok. Güncel fiyatı, zaman bütçesini ve kapsamı onaylamadan başlatma. Pod kapalı.
+
+### 19 Aralık · Sıralı puan analizi tamamlandı
+
+`src/ordinal_analysis.py`, `src/main_analysis.py`, `tests/test_ordinal.py` ve [ana deney protokolü](docs/ana_deney.md) güncellendi. Son testte 57 test geçti. İki profilin çevrimdışı kayıtları bellekte yapay puanlarla denenerek 50 görev, 43 depo ve 10.000 tekrar doğrulandı. Gerçek insan verisi okunmadı ve sentetik sonuç dosyaları değiştirilmedi.
+
+Etiketli son analizde `human.ordinal` altında clarity ve change için ayrı sıralı Krippendorff α, `models.<profil>.ordinal` altında M2/M3/M4/M6 için medyan dağılımları ve Kendall τ-b ile görev ve depo güven aralıkları otomatik oluşur. En az iki farklı değerlendirici ve altı geçerli model puanı gerekir. Yalnızca o nitelikteki geçerli puanlar sayılır. Eksik kapsamı ve medyan duyarlılığını raporla. Canlı sonuçlar bekliyor.
+
+### Bütçe seçenekleri · Henüz karar verilmedi
+
+GPT-OSS'u da yeniden denemek gündemde. Önce iki P01 istemiyle 4.096 kontrolü, sonra sonuçlara göre kapsam kararı. Bu kontrolün başarılı olması 900 birimi otomatik başlatma yetkisi vermez. Üçlü karşılaştırma için eşit protokol ve güncel süre ölçümü gerekli. Önceki 17–20 USD kaba senaryodur. İki modelde önceki 620 birim planı geçerli bir seçenek.
+
+Kullanıcının önceki fiyatlarıyla 1,09 USD/saat L40S, 2,69 USD/saat karta karşı aynı işi 2,47 kat süreden kısa bitirirse daha ucuz olur. Devstral ±15 için 10 birim referans 245,1 sn. Yeni kartta aynı iş ve protokol için başa baş süresi yaklaşık 605 sn. Kurulum ve geçişler ayrıca hesaba katılmalı. 48 GB üzerinde uyumluluk doğrulanmadı. Llama için doğrulanmış 96 GB profili koru. İlk seçenek aynı kartta eşzamanlı istekleri küçük pilotla sınamak. Paralellik desteği eklendi, varsayılan 1. Hızlanma ölçülmeden bütçeye indirim yazma. M5 ek model çağrısı yapmaz. M6'yı kaldırmak Devstral ve Llama'da toplam yaklaşık 1,07 USD etkin süre tasarrufu sağlayabilir, ancak araç erişimi kontrolünü kaybettirir. Kaldırılması önerilmiyor.
+
+### 19 Aralık · Paralel çalışma
+
+`scripts/serve_pilot.py` ve `src/main_run.py` için `--concurrency 1/2/4/8`, yeni `src/throughput.py`, `tests/test_parallel.py` ve [hız kontrolü komutları](docs/ana_deney.md) eklendi. Dörtlü simülasyon `results/raw/preflight-parallel-4` altında tamamlandı. 600/600 sentetik birim önceki seri koşuyla süre alanları hariç eşleşti. Tekrarda 600 atlandı. Taşıma hatası, iş sınırı, kayıt koruma ve ayar değişimi dahil 60 test geçti. Yeni main_run.py kaynak özeti nedeniyle eski preflight-v2 dizininde çalıştırmayı sürdürme.
+
+Hız kontrolü P01/P02 üzerinde 1→8 ve 4→1 sıralarında çevrimdışı çalıştı. GPU ölçümü yok. Sonraki adım bütçe ve güncel pod bilgisi alındığında Devstral ile 1→4 canlı performans kontrolü. Ödeme ve ana deney için önceki bütçeler henüz düşürülmedi. GPT-OSS için 4.096 denemesi ayrı kalıyor. Paralellik yalnız ana deney ve hız kontrolündedir. Ters sıra ve diğer pilot çalıştırıcıları seri kalır.
+
+### Yeni oturum · Yerel doğrulama
+
+İlk oturum kontrolünde `DEVIR.md`, ana deney protokolü, GPU rehberi ve gerçek pilot CSV'si okundu. Proje testleri `.venv` ile yeniden çalıştırıldı: 60/60 geçti. GPU çağrısı veya ücretli koşu yapılmadı; insan tercihleri açılmadı. Var olan staged değişiklikler ve `site/` çalışma kopyası korunuyor, commit yapılmadı.
+
+Sonraki GPU oturumu için hedef L40S 48 GB: önce Devstral uyumluluğu, ardından yalnız P01/P02 üzerinde 1→4 canlı hız ölçümü. Bu, ana deney izni değildir. Panel fiyatı önceden kontrol edilmeli; gerçek süre ve ücret kaydedilmeli. GPT-OSS citation-v2 4.096 denemesi aynı kiralama içinde ancak L40S uyumluluğu ve süre elverirse, ayrı tanı koşusu olarak yapılmalı. Model başına önceki ücretli pilotları tekrarlama.
+
 ### Kalan işler ve önerilen sıra
 
-1. **Maliyet kontrolü.** Pilot sonuçları bu bilgisayarda. Model sunucusunun çalışması artık gerekli değil. Runpod panelinden iki podun da durumunu ve faturayı kontrol et. SSH bağlantısını kesmek GPU kiralamasını bitirmez. SSH portu ve disk yeni podda değişebilir.
+1. **Maliyet kontrolü.** Son pod kapatıldı. Teknik deneme kısa olduğu için mümkünse sonraki GPU oturumuyla birleştir. Yeniden açılan podda port ve disk değişebilir.
 2. **İnsan değerlendirmeleri.** Tek ana grubu doğrula, eksik görevleri aynı grupta dengele. Bir sonraki yedeği doğrula. Yanıt içeriklerini açmadan kapsama ve iki farklı katılımcı sayısını takip et. 50 görevde ikişer değerlendirme hedefi yetişmezse gerçekleşen kapsama ve uzlaşma sayısını açıkça raporla.
-3. **Protokol kararı.** Önerim ±15 ile Devstral'ı birincil, Llama'yı ikinci model olarak önceden belirlemek. GPT-OSS için mevcut araç ve kanıt protokolü güvenilir çalışmadı. Üçlü plandan sapma kararı henüz alınmadı. Ya aynı protokolde model hatalarını açıkça raporla ya da düzeltmeyi ayrı sürümde sınayıp etkilenen modeller için eşit pilot koşullarını yeniden sağla. İnsan sonuçlarına göre model seçme. Araç kullanmayı sonradan zorunlu hale getirmek ayrı bir deney olur.
-4. **Ana koşu öncesi.** P01–P05 üzerinde canlı modellerde A/B sırası duyarlılığını kontrol et. S32 gibi büyük girdilerde araç geçmişi dahil bağlam sınırını sınamayı unutma. Kapsamı, hata kuralını, model listesini, GPU bütçesini ve kontrol analizlerini yazılı olarak sabitle. 10 bağımsız çiftle ek kontrol yapılmayacaksa sınırlılıklara ekle. Güncel kodla temiz bir dizinde simülasyon ve devam testi yap.
+3. **Protokol kararı.** İki ana model önerisini ve GPU bütçesini kullanıcıyla kesinleştir. GPT-OSS tanı protokolünü ana deneyle birleştirme.
+4. **Ana koşu öncesi.** Çevrimdışı simülasyon ve devam testi tamamlandı. Canlı sıra kontrolü bekliyor. Kapsamı ve protokolü sürümle.
 5. **Gerçek deney.** Henüz başlatılmadı. İnsan etiketleri beklenmeden çalışabilir. Onaylanan her profil için 300 birim, iki modelde 600, üç modelde 900. Eşzamanlı ikinci yazıcı çalıştırma. Sonra `src/main_analysis.py` ile önce etiketsiz teknik özet, en sonda sabitlenmiş tek yedek ve grup ile insan uyumu. Kod ve ham çıktıları özel olarak yedekle.
 6. **Teslim.** İngilizce/Türkçe dil ve biçim şartlarını yönergeden tekrar kontrol et. Yöntem şeması, örnek karar izi, kapsama, M1–M6 sonuçları, hata ve maliyet tabloları, belirsizlik aralıkları, sınırlılıklar, kaynaklar ve yapay zekâ beyanı ile raporu tamamla. Sunumu 10 dakika prova et. Ninova yükleme ve dosya kontrolü bekliyor.
 
 ### Yeni oturuma kopyalanacak mesaj
 
-> Önce DEVIR.md, docs/ana_deney.md ve docs/pilot_sonuclari.csv dosyalarını oku. Git durumunu ve yerel sonuçların varlığını doğrula. Karşılaştırmalı pilot tamamlandı, tekrar çalıştırma. İnsan tercihlerini açma. Çevrimdışı sıra kontrolü ve şablon testi tamamlandı. GPT-OSS için ayrı kanıt prototipini ve canlı sıra kontrolü planını ele al. Ücretli ana deneye başlamadan kapsam ve bütçeyi netleştirelim.
+> Önce DEVIR.md ve docs/ana_deney.md dosyalarını oku. Paralel altyapı hazır, 600 sentetik kayıt doğrulandı. Ücretli denemelerden önce kapsamı ve fiyatı kontrol et. Gerçek GPU hız testi, GPT-OSS 4.096 denemesi, canlı ters sıra ve ana deney bekliyor. İnsan tercihlerini açma.

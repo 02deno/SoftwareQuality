@@ -1,5 +1,7 @@
 """Blinded, restartable main experiment. Defaults to a local simulation."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
+from datetime import datetime, timezone
 from functools import lru_cache
 from hashlib import sha256
 import json
@@ -21,10 +23,10 @@ PLAN = json.loads((ROOT/"configs/experiment.json").read_bytes())
 ROLES = ("reviewer","investigator","no_tools")
 
 
-def freeze(folder, key, live, sample):
+def freeze(folder, key, live, sample, concurrency=1):
     files = ["chat_policy","workflow","code_context","main_run","model_pilot","model_files"]
     code = {n:sha256(Path(__file__).with_name(n+".py").read_bytes()).hexdigest() for n in files}
-    manifest = dict(plan=PLAN, key=key, profile=PROFILES[key], simulated=not live,
+    manifest = dict(plan=PLAN, key=key, profile=PROFILES[key], simulated=not live, concurrency=concurrency,
                     inputs=[location(p).name for p in sample],code=code)
     folder.mkdir(parents=True,exist_ok=True)
     file = folder/"manifest.json"
@@ -81,7 +83,41 @@ def unit(pair,key,client,review,issue,digest,context,prompt):
                 total_ms=round(1000*(perf_counter()-start),2),**out)
 
 
-def run(folder,keys,live=False,port=8000):
+def execute(job):
+    file,args = job
+    row = unit(*args)
+    if set(row["role_errors"].values()) & {"transport","server"}:
+        atomic(file.with_suffix(".interrupted"),row)
+        raise SystemExit(f"Server interrupted at {file.name}. Resume with the same command.")
+    atomic(file,row)
+    return bool(row["role_errors"])
+
+
+def dispatch(jobs,concurrency):
+    """Keep no queued backlog. On failure, let in-flight units checkpoint."""
+    if concurrency==1:
+        for job in jobs:
+            yield execute(job)
+        return
+    it = iter(jobs)
+    active = set()
+    with ThreadPoolExecutor(max_workers=concurrency) as pool:
+        while True:
+            while len(active)<concurrency:
+                job = next(it,None)
+                if job is None:
+                    break
+                active.add(pool.submit(execute,job))
+            if not active:
+                break
+            finished,active = wait(active,return_when=FIRST_COMPLETED)
+            for future in finished:
+                yield future.result()
+
+
+def run(folder,keys,live=False,port=8000,concurrency=1):
+    if concurrency not in (1,2,4,8) or not keys or len(set(keys))!=len(keys):
+        raise ValueError("Invalid concurrency or duplicate profiles")
     sample = pairs()
     missing = [p["id"] for p in sample if not location(p).is_file()]
     if missing:
@@ -89,11 +125,13 @@ def run(folder,keys,live=False,port=8000):
     dirs = {k:folder/("live" if live else "simulation")/k for k in keys}
     clients = {}
     for i,key in enumerate(keys):
-        freeze(dirs[key],key,live,sample)
+        freeze(dirs[key],key,live,sample,concurrency)
         clients[key] = (served_name(key),port+i)
     checked = set()
     done = skipped = errors = 0
-    for pair in sample:
+    started = perf_counter()
+    def prepare(pair):
+        nonlocal skipped, errors
         pending = []
         for k,d in dirs.items():
             for file,prompt,seed in cells(d,pair["id"]):
@@ -106,7 +144,7 @@ def run(folder,keys,live=False,port=8000):
                 else:
                     pending.append((k,file,prompt,seed))
         if not pending:
-            continue
+            return
         review,issue,digest = read(pair)
         review.get_changed_blocks = lru_cache(maxsize=3)(review.get_changed_blocks)
         context = excerpts({v:g.files[review.path] for v,g in review.graphs.items()},
@@ -117,14 +155,22 @@ def run(folder,keys,live=False,port=8000):
                 check_server(name,number)
                 checked.add(key)
             client = LocalChat(name,number,seed,live,temperature=PLAN["temperature"])
-            row = unit(pair,key,client,review,issue,digest,context,prompt)
-            if set(row["role_errors"].values()) & {"transport","server"}:
-                atomic(file.with_suffix(".interrupted"),row)
-                raise SystemExit(f"Server interrupted at {file.name}. Resume with the same command.")
-            atomic(file,row)
-            errors += bool(row["role_errors"])
+            yield file,(pair,key,client,review,issue,digest,context,prompt)
+
+    # Only keep two repository graphs resident even when eight units are active.
+    for index in range(0,len(sample),2):
+        group = sample[index:index+2]
+        jobs = (job for pair in group for job in prepare(pair))
+        for failed in dispatch(jobs,concurrency):
+            errors += failed
             done += 1
-        print(pair["id"],"new",done,"errors",errors,flush=True)
+        print(group[-1]["id"],"new",done,"errors",errors,flush=True)
+    elapsed = perf_counter()-started
+    if done:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        atomic(next(iter(dirs.values())).parent/f"timing-{stamp}.json",
+               dict(profiles=keys,concurrency=concurrency,new=done,resumed=skipped,
+                    wall_seconds=elapsed,units_per_hour=done*3600/elapsed))
     print("saved",done,"resumed",skipped,"units with errors",errors)
     return done,skipped,errors
 
@@ -134,10 +180,11 @@ if __name__=="__main__":
     parser.add_argument("--profile",choices=PROFILES,action="append")
     parser.add_argument("--port",type=int,default=8000)
     parser.add_argument("--live",action="store_true")
+    parser.add_argument("--concurrency",type=int,choices=(1,2,4,8),default=1)
     parser.add_argument("--output",type=Path,default=ROOT/"results/raw/main-v1")
     args = parser.parse_args()
     if args.live and not args.profile:
         parser.error("--live requires an explicit --profile")
     if args.profile and len(args.profile)!=len(set(args.profile)):
         parser.error("Duplicate profile")
-    run(args.output,args.profile or list(PROFILES),args.live,args.port)
+    run(args.output,args.profile or list(PROFILES),args.live,args.port,args.concurrency)

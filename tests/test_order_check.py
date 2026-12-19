@@ -4,7 +4,7 @@ import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"src"))
 from order_check import compare, TASKS
-from evidence_audit import choices
+from citation_trial import citation_map
 
 
 class OrderTest(unittest.TestCase):
@@ -37,6 +37,7 @@ class OrderTest(unittest.TestCase):
 
     def test_visible_citation_keys(self):
         lines = {("A","p",3):"x", ("B","p",3):"y", ("A","q",3):"z", ("A","p",4):" "}
-        refs = choices(lines,"p")
-        self.assertEqual(set(refs),{"A:3","B:3"})
+        refs,files = citation_map(lines,"p")
+        self.assertEqual(files,{"F1":"q"})
+        self.assertEqual(set(refs),{"A:3","B:3","A:F1:3"})
         self.assertEqual(refs["B:3"],dict(version="B",line=3,path="p"))

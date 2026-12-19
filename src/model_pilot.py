@@ -123,6 +123,9 @@ class LocalChat:
                 json_schema=dict(name="decision",strict=True,schema=schema))
         return body,lines
 
+    def decode_decision(self, content, lines):
+        return attach_quotes(content,lines)
+
     def send(self, body, lines):
         headers = {"Content-Type":"application/json"}
         if os.getenv("VLLM_API_KEY"):
@@ -152,7 +155,7 @@ class LocalChat:
         if len(calls)==1 and calls[0]["name"]=="submit_decision" and self.tools:
             content,calls = json.dumps(calls[0]["args"]),[]
         if not calls:
-            content = attach_quotes(content,lines)
+            content = self.decode_decision(content,lines)
         return AIMessage(content=content, tool_calls=calls,
                          usage_metadata=counts)
 

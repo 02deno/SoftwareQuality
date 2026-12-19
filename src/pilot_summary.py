@@ -81,6 +81,7 @@ def main():
     parser.add_argument("--start",required=True)
     parser.add_argument("--stop")
     parser.add_argument("--hourly",type=float,default=2.69)
+    parser.add_argument("--llama-hourly",type=float,help="Override hourly cost for the Llama pod")
     parser.add_argument("--output",type=Path,default=ROOT/"results/raw/pilot-summary.csv")
     args = parser.parse_args()
     runs = collect(ROOT/"results/raw/workflow",args.start,args.stop)
@@ -89,7 +90,11 @@ def main():
     table = []
     for model,radius in sorted({k[:2] for k in runs}):
         group = [r for k,rows in runs.items() if k[:2]==(model,radius) for r in rows]
-        summary = summarize(group,args.hourly)
+        rate = args.llama_hourly if model=="llama" and args.llama_hourly is not None else args.hourly
+        summary = summarize(group,rate)
+        summary["hourly_usd"] = rate
+        for prompt in PROMPTS:
+            summary[f"run_{prompt}"] = runs[model,radius,prompt][0]["run"]
         table.append(summary)
         print(model,radius,summary["valid"],summary["valid_m4"],summary["seconds"],summary["role_errors"])
     args.output.parent.mkdir(parents=True,exist_ok=True)

@@ -33,7 +33,7 @@ def random_routes(records, seed=625, draws=1000):
 
 def run(pilot=None, experiment=False, *, policy_factory=OfflinePolicy, radius=None,
         model="offline-v1", prompt=None, simulated=True, repeat=1, revision=None,
-        generation=None):
+        generation=None, reverse_reference=None):
     token = CACHE_ONLY.set(True)
     try:
         pairs = json.loads(MANIFEST.read_text(encoding="utf8"))["matches"]
@@ -42,7 +42,7 @@ def run(pilot=None, experiment=False, *, policy_factory=OfflinePolicy, radius=No
             raise ValueError("Incomplete or duplicate pilot set")
         tasks = load_benchmark()
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        folder = ROOT/"results"/"raw"/"workflow"/stamp
+        folder = ROOT/"results"/"raw"/("order-check" if reverse_reference is not None else "workflow")/stamp
         folder.mkdir(parents=True)
         records = []
         with (folder/"runs.jsonl").open("x",encoding="utf8") as stream:
@@ -58,6 +58,13 @@ def run(pilot=None, experiment=False, *, policy_factory=OfflinePolicy, radius=No
                 try:
                     texts = replay(p, task)
                     issue = issue_for(p,task)
+                    if reverse_reference is not None:
+                        original = sha256(json.dumps([issue,*texts]).encode()).hexdigest()
+                        if original != reverse_reference[p["id"]]["input_sha256"]:
+                            raise ValueError("Pilot input changed before order check")
+                        row.update(presentation="BA", original_sha256=original,
+                                   reference_run=reverse_reference[p["id"]]["run"])
+                        texts = [texts[0],texts[2],texts[1]]
                     row["input_sha256"] = sha256(json.dumps([issue,*texts]).encode()).hexdigest()
                     with warnings.catch_warnings(record=True) as caught:
                         warnings.simplefilter("always", SyntaxWarning)
@@ -93,7 +100,7 @@ def run(pilot=None, experiment=False, *, policy_factory=OfflinePolicy, radius=No
                 for n, sample in enumerate(random_routes(records),1):
                     append_record(out,dict(draw=n,seed=625,simulated=simulated,**sample))
         print(model, prompt, radius, "simulated" if simulated else "live", folder.relative_to(ROOT))
-        if failures:
+        if failures and reverse_reference is None:
             raise SystemExit("Failed pilot(s): "+", ".join(failures))
         return folder
     finally:

@@ -1,5 +1,7 @@
 # BLG625 • Tasarım kalitesine göre yama seçimi
 
+**[Oturum devir notu ve güncel durum](DEVIR.md)** · 19 Aralık 2026
+
 Aynı görevi çözen iki ajan yamasından hangisi bakım açısından tercih edilmeli? Statik metriklerle ilk incelemenin uyuşmadığı durumlarda ikinci bir ajanın ne kadar fayda sağladığını sınayacağız.
 
 **[Beş pilotu tarayıcıda aç](results/pilot.html)** · [Deney planı](docs/yama_secimi_plani.md) · [Ders yönergesi](docs/yonerge.pdf) · [Okuma notları](docs/literature_review.md)

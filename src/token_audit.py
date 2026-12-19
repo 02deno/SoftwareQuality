@@ -21,7 +21,7 @@ def fail(message):
     raise ValueError(message)
 
 
-def counter(profile):
+def counter(profile, *, show_template=False):
     path = folder(profile)
     config = json.loads((path/"tokenizer_config.json").read_bytes())
     template = config.get("chat_template") or (path/"chat_template.jinja").read_text(encoding="utf8")
@@ -39,7 +39,7 @@ def counter(profile):
                       eos_token=config["eos_token"], add_generation_prompt=True)
         if messages[-1]["content"] not in text:
             raise ValueError("Missing input in chat template")
-        return len(enc.encode(text,add_special_tokens=False).ids)
+        return text if show_template else len(enc.encode(text,add_special_tokens=False).ids)
     return count
 
 

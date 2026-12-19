@@ -14,7 +14,7 @@ P01, ±15, tohum 625 için tanım isteminde 5 istek ve 37.775 token, kanıt iste
 | gpt-oss | [GPT-OSS 20B MXFP4](https://huggingface.co/openai/gpt-oss-20b/tree/6cee5e81ee83917806bbde320786a8fb61efebee) | 26 Ağustos 2025 | H100 80 GB |
 | llama | [Llama 3.3 70B W4A16, Red Hat](https://huggingface.co/RedHatAI/Llama-3.3-70B-Instruct-quantized.w4a16/tree/c862528b57a16c7bf5bfa2c3b04a6134bb901bb5) | 22 Eylül 2025 | H100 80 GB |
 
-Tablodaki kartlar ilk planı gösterir. Gerçek pilot için tek bir RTX PRO 6000 Blackwell Server Edition 96 GB seçildi. Llama için Meta lisansını ve kullanım koşullarını incele.
+Tablodaki kartlar ilk planı gösterir. Devstral ve GPT-OSS pilotları RTX PRO 6000 Blackwell Server Edition 96 GB üzerinde çalıştı. Llama için RTX PRO 6000 Workstation Edition 96 GB kullanıldı. Süreleri karşılaştırırken kart ve yazılım farklarını belirt. Llama için Meta lisansını ve kullanım koşullarını incele.
 
 ## İlk istek ölçümleri
 
@@ -70,10 +70,20 @@ Sunucu hazır olduğunda ikinci bir yerel PowerShell penceresinde ilk görevi ç
 .\.venv\Scripts\python.exe -B -X utf8 src/model_pilot.py --profile devstral --live --radius 15 30
 ```
 
-Sunucuyu Ctrl+C ile durdurup aynı adımları gpt-oss ve llama için tekrarla. Sonunda ücretlendirmeyi durdurmak için podu ayrıca kapat. Sunucu etiketi revizyonun ilk 12 karakterini taşır. Bu kontrol bağımsız bir ağırlık doğrulaması sağlamaz.
+Sunucuyu Ctrl+C ile durdurup aynı adımları gpt-oss ve llama için tekrarla. Sonunda GPU ücretlendirmesini durdurmak için podu ayrıca kapat. Sunucu etiketi revizyonun ilk 12 karakterini taşır. Bu kontrol bağımsız bir ağırlık doğrulaması sağlamaz.
+
+19 Aralık'taki podda disk alanı sınırlıydı. `df -h /dev/shm` ile boş alanı ve bellek limitini kontrol et. 88 GB paylaşımlı bellek ve 188 GB RAM limiti olan bu ortamda aşağıdaki komutlar kullanıldı. Önbellek geçicidir ve yaklaşık 37 GB yer kaplar.
+
+```bash
+export HF_HOME=/dev/shm/blg625-hf
+export HF_XET_CHUNK_CACHE_SIZE_BYTES=0
+python3 scripts/serve_pilot.py llama --start
+```
+
+Betik Llama için ayrı bir Python 3.12 ortamında vLLM 0.24.0 ve compressed-tensors 0.17.0 kurar. Sabit revizyonu indirir ve geçici dizinde ağırlıklara bağlantı verir. Yalnızca kopyalanan config.json içindeki eski `quantization_config.sparsity_config` alanını, biçimi `dense` ise çıkarır. Orijinal dosya ve `actorder=group` korunur. Bu adımlar ilk koşuda elle uygulandı. Betik aynı işlemi yeni podda tekrarlamak içindir.
 
 ## Pilot kararları
 
 Karşılaştırmayı aynı görev, istem ve pencere üzerinden yap. Geçersiz karar oranı, araç çağrısı sayısı, insan tercihiyle uyum, ortanca süre ve token tüketimini model bazında raporla. Ana görevlerin etiketlerini pilotta kullanma. Önce ±15 ve ±30 sonuçlarını karşılaştırıp tek bir pencere seç. Aynı model ve tohum ayarlarıyla tekrarların bağımsız olduğu varsayılmamalı.
 
-Sunucu [vLLM 0.35.0](https://pypi.org/project/vllm/0.35.0/) sürümüne sabitlendi. [Araç çağrısı ayarları](https://docs.vllm.ai/en/stable/features/tool_calling/) ve [GPT-OSS tarifi](https://docs.vllm.ai/projects/recipes/en/latest/OpenAI/GPT-OSS.html) temel alındı.
+Devstral ve GPT-OSS için [vLLM 0.35.0](https://pypi.org/project/vllm/0.35.0/) kullanıldı. [Araç çağrısı ayarları](https://docs.vllm.ai/en/stable/features/tool_calling/) ve [GPT-OSS tarifi](https://docs.vllm.ai/projects/recipes/en/latest/OpenAI/GPT-OSS.html) temel alındı.

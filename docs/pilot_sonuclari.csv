@@ -1,0 +1,7 @@
+﻿model,radius,units,valid,valid_m4,routed,changed,prompt_matches,prompt_pairs,tool_calls,used_tools,seconds,median_seconds,known_calls,calls,known_tokens,peak_input,measured_usd,estimated_300_usd,role_errors,tools,hourly_usd,run_definitions,run_evidence
+devstral-f2ca762c466d,15,10,10,10,6,5,3,5,17,8,245.1,25.41,43,43,353405,15786,0.183,5.49,{},"{""get_changed_blocks"": 4, ""get_function_source"": 13}",2.69,20261216T214329801885Z,20261216T214522716886Z
+devstral-f2ca762c466d,30,10,9,9,5,2,3,4,9,4,249.26,24.81,34,34,324779,16359,0.186,5.59,"{""investigator"": 1}","{""get_changed_blocks"": 2, ""get_function_source"": 7}",2.69,20261216T214735770888Z,20261216T214920491594Z
+gpt-oss-6cee5e81ee83,15,10,0,5,4,0,2,2,1,1,146.71,15.4,14,25,83803,7971,0.11,3.29,"{""investigator"": 10, ""reviewer"": 1}","{""get_dependencies"": 1}",2.69,20261216T215504608439Z,20261216T215615938752Z
+gpt-oss-6cee5e81ee83,30,10,0,3,5,0,0,0,0,0,163.29,14.53,13,25,90779,10373,0.122,3.66,"{""reviewer"": 2, ""investigator"": 10}",{},2.69,20261216T215732476698Z,20261216T215854872548Z
+llama-c862528b57a1,15,10,10,10,5,2,4,5,0,0,176.54,17.24,25,25,154252,11057,0.137,4.1,{},{},2.79,20261219T180223568578Z,20261219T180356563599Z
+llama-c862528b57a1,30,10,10,10,5,2,2,5,0,0,176.42,15.09,25,25,188221,14228,0.137,4.1,{},{},2.79,20261219T180520940287Z,20261219T180647101782Z

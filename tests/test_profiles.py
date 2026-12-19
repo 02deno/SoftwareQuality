@@ -1,5 +1,6 @@
 import json
 import sys
+import tempfile
 import unittest
 from io import BytesIO
 from pathlib import Path
@@ -7,11 +8,33 @@ from unittest.mock import patch
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/"scripts"))
-from serve_pilot import command, PROFILES, served_name
+from serve_pilot import command, dense_copy, PROFILES, served_name
 import model_pilot
 
 
 class ProfileTests(unittest.TestCase):
+    def test_dense_config_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)/"snapshot"
+            src.mkdir()
+            target = Path(tmp)/"copy"
+            target.mkdir()
+            original = src/"config.json"
+            for fmt in ["sparse", "dense"]:
+                q = {"actorder":"group", "sparsity_config":{"format":fmt}}
+                original.write_text(json.dumps({"quantization_config":q}))
+                if fmt == "sparse":
+                    with self.assertRaises(ValueError):
+                        dense_copy(src,target)
+                else:
+                    dense_copy(src,target)
+            self.assertEqual(json.loads(original.read_bytes())["quantization_config"],q)
+            self.assertEqual(json.loads((target/"config.json").read_bytes()),
+                             {"quantization_config":{"actorder":"group"}})
+            cmd = command("llama",8000,target)
+            self.assertEqual(cmd[2],str(target))
+            self.assertNotIn("--revision",cmd)
+
     def test_revision_and_port(self):
         for key, cfg in PROFILES.items():
             cmd = command(key,8111)
